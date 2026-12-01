@@ -1,0 +1,39 @@
+classDiagram
+  direction LR
+  class WarehouseServer {
+    +warehouse: Warehouse
+    +public: bool
+    +serve_forever()
+  }
+  class WarehouseHandler {
+    +do_GET()
+    +do_POST()
+    +handle_request(route)
+    +read_route(url)
+    +write_route(url)
+    +check_host()
+    +json_response(status, data)
+  }
+  class Warehouse {
+    -path: Path
+    +initialize(demo)
+    +add_product(data) dict
+    +add_movement(data) dict
+    +inventory(query, status) dict
+    +movements(start, end, kind) dict
+    +report(start, end) dict
+    -connection(write) Connection
+  }
+  class InputError {
+    +status: int
+  }
+  class SQLite {
+    products
+    movements
+    inventory (VIEW)
+  }
+  WarehouseServer "1" o-- "1" Warehouse
+  WarehouseServer ..> WarehouseHandler : создаёт
+  WarehouseHandler ..> Warehouse : вызывает
+  Warehouse ..> InputError : выбрасывает
+  Warehouse --> SQLite : SQL

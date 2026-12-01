@@ -1,0 +1,12 @@
+flowchart LR
+  subgraph Client["Клиент"]
+    BR["Веб-браузер<br/>index.html · style.css · app.js"]
+  end
+  subgraph Cloud["Bult.ai (Docker-контейнер, python:3.12-slim)"]
+    SRV["app.py<br/>HTTP-сервер (http.server)<br/>REST API /api/*"]
+    ST["store.py<br/>бизнес-логика Warehouse"]
+    DB[("SQLite<br/>warehouse.sqlite3")]
+    SRV --> ST --> DB
+  end
+  GH["GitHub<br/>репозиторий"] -- "сборка по Dockerfile" --> Cloud
+  BR -- "HTTPS · JSON" --> SRV

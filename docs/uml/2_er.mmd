@@ -1,0 +1,25 @@
+erDiagram
+  PRODUCTS ||--o{ MOVEMENTS : "имеет"
+  PRODUCTS {
+    INTEGER id PK
+    TEXT sku UK "артикул"
+    TEXT name "название"
+    TEXT category "категория"
+    INTEGER minimum "мин. остаток"
+  }
+  MOVEMENTS {
+    INTEGER id PK
+    INTEGER product_id FK
+    TEXT kind "in | out"
+    INTEGER quantity "1..1 000 000"
+    TEXT recorded_at "дата и время"
+    TEXT note "комментарий"
+    TEXT request_id UK "защита от дублей"
+  }
+  INVENTORY_VIEW {
+    INTEGER id
+    TEXT sku
+    TEXT name
+    INTEGER stock "SUM(in) - SUM(out)"
+  }
+  PRODUCTS ||..|| INVENTORY_VIEW : "представление"

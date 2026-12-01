@@ -1,0 +1,25 @@
+sequenceDiagram
+  autonumber
+  actor U as Пользователь
+  participant B as Браузер (app.js)
+  participant H as WarehouseHandler
+  participant W as Warehouse
+  participant DB as SQLite
+  U->>B: Заполняет форму «Списание»
+  B->>H: POST /api/movements {product_id, kind:"out", quantity, request_id}
+  H->>H: check_host(), разбор JSON
+  H->>W: add_movement(data)
+  W->>DB: BEGIN IMMEDIATE
+  W->>DB: SELECT stock FROM inventory
+  alt Остатка достаточно
+    W->>DB: INSERT INTO movements
+    W->>DB: COMMIT
+    W-->>H: операция + новый остаток
+    H-->>B: 201 Created (JSON)
+    B-->>U: «Операция проведена», обновление таблиц
+  else Недостаточно товара
+    W->>DB: ROLLBACK
+    W-->>H: InputError(409)
+    H-->>B: 409 {"error": "Недостаточно товара"}
+    B-->>U: Сообщение об ошибке в форме
+  end

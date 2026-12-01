@@ -278,21 +278,31 @@ function navigate() {
 }
 
 function initApp() {
-  const theme = select('#theme');
-  const themeIcon = select('#theme-icon');
+  const order = ['system', 'light', 'dark'];
+  const themeNames = {system: 'Системная тема', light: 'Светлая тема', dark: 'Тёмная тема'};
   const setTheme = (name) => {
     document.documentElement.dataset.theme = name;
-    theme.value = name;
-    themeIcon.innerHTML = icon(themeIcons[name]);
+    select('#theme-icon').innerHTML = icon(themeIcons[name]);
+    select('#theme-label').textContent = themeNames[name];
+    for (const node of selectAll('.theme-compact-icon')) node.innerHTML = icon(themeIcons[name]);
+    for (const button of selectAll('[data-theme-toggle]')) button.title = themeNames[name] + ' — нажмите, чтобы сменить';
   };
   for (const target of selectAll('[data-icon]')) target.innerHTML = icon(target.dataset.icon);
   setTheme(document.documentElement.dataset.theme);
-  theme.addEventListener('change', () => {
-    setTheme(theme.value);
-    try {
-      localStorage.setItem(themeKey, theme.value);
-    } catch {
-      // The current tab can still apply the theme when browser storage is disabled.
+  for (const button of selectAll('[data-theme-toggle]')) {
+    button.addEventListener('click', () => {
+      const next = order[(order.indexOf(document.documentElement.dataset.theme) + 1) % order.length];
+      setTheme(next);
+      try { localStorage.setItem(themeKey, next); } catch { /* storage may be disabled */ }
+    });
+  }
+  document.addEventListener('keydown', (event) => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+    if ((event.key === '/' && !typing) || (event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey))) {
+      event.preventDefault();
+      const target = current.view === 'inventory' ? select('#search') : select('#ask-input');
+      if (current.view !== 'inventory' && current.view !== 'overview') location.hash = '#overview';
+      setTimeout(() => target.focus(), 0);
     }
   });
 
