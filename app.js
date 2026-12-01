@@ -418,6 +418,12 @@ function initApp() {
   movementForm.elements.product_id.addEventListener('change', showStock);
   movementForm.elements.quantity.addEventListener('input', showStock);
   select('#stock-filter').addEventListener('change', refresh);
+  select('#ask').addEventListener('submit', (event) => {
+    event.preventDefault();
+    select('#search').value = select('#ask-input').value.trim();
+    if (location.hash === '#inventory') refresh(); else location.hash = '#inventory';
+  });
+
   let searchTimer;
   select('#search').addEventListener('input', () => {
     clearTimeout(searchTimer);
