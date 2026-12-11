@@ -4,6 +4,8 @@
 
 **Технологии:** Python 3.10+, драйвер PyMySQL, MySQL 8 / MariaDB 10.4+, phpMyAdmin, HTML, CSS, JavaScript.
 
+**Интерфейс «Пульт»:** тёмная и светлая темы, шрифты Geologica и JetBrains Mono, собственный набор иконок, индикатор подключения к MySQL в шапке.
+
 ## Быстрый старт (Windows + XAMPP)
 
 1. Установите [XAMPP](https://www.apachefriends.org/) и [Python](https://www.python.org/downloads/) (при установке Python отметьте «Add Python to PATH»).
@@ -69,8 +71,9 @@ docker compose up --build
 | --- | --- |
 | `GET /api/inventory?q=&status=` | Остатки, поиск и фильтр |
 | `POST /api/products` | Добавить товар |
+| `PUT /api/products/<id>` | Изменить карточку товара (артикул, название, категория, минимум) |
 | `POST /api/movements` | Провести поступление или списание |
-| `GET /api/movements?start=&end=&kind=` | Журнал операций за период |
+| `GET /api/movements?start=&end=&kind=&q=` | Журнал операций за период, поиск по товару |
 | `GET /api/report?start=&end=` | Отчёт за период |
 | `GET /api/report.csv?start=&end=` | Тот же отчёт в CSV для Excel |
 
@@ -97,7 +100,8 @@ docker compose up --build
 3. Проведите поступление `20` шт. и списание `15` шт. Остаток станет `5`, статус «Низкий остаток». Попробуйте списать `6` шт.: система откажет.
 4. **Откройте phpMyAdmin** → `warehouse` → `movements`: там видны две новые строки. Откройте `inventory`: у `WH-901` остаток `5`.
 5. В «Отчётах» сформируйте отчёт за сегодня: у `WH-901` на начало `0`, поступило `20`, списано `15`, на конец `5`. Скачайте CSV.
-6. Покажите смену темы кнопкой внизу меню и поиск клавишей `/`.
+6. В «Товарах» нажмите карандаш у `WH-901` и поменяйте минимальный остаток на `3`: статус сразу станет «В норме», а товар уйдёт из «Требуют внимания».
+7. Покажите смену темы кнопкой внизу меню и поиск клавишей `/`.
 
 ## Структура проекта
 
@@ -109,7 +113,7 @@ docker compose up --build
 | `database/warehouse_demo.sql` | Готовая база с демо-данными для импорта в phpMyAdmin |
 | `make_dump.py` | Пересоздаёт `warehouse_demo.sql` |
 | `web/` | Интерфейс: `index.html`, `style.css`, `app.js` |
-| `test_warehouse.py` | 8 автотестов |
+| `test_warehouse.py` | 10 автотестов |
 | `docs/uml/` | UML-диаграммы (PNG и исходники Mermaid) |
 | `Project07_Report.docx` | Пояснительная записка |
 | `start_demo.cmd` | Запуск на Windows |

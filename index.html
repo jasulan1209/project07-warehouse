@@ -3,57 +3,58 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <title>Складской учёт</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2320808d'/%3E%3Cpath d='M7 25V13l9-6 9 6v12M11 25v-8h10v8' fill='none' stroke='white' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <meta name="color-scheme" content="dark light">
+  <title>Складучёт</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23C5F04F'/%3E%3Cpath d='M7 25V13.5L16 8l9 5.5V25M11 25v-7h10v7' fill='none' stroke='%230B0E10' stroke-width='2.2' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js"></script>
 </head>
 <body>
   <div class="shell">
-    <aside class="side">
-      <a class="brand" href="#overview"><span class="brand-mark" data-icon="warehouse"></span><span>Склад<span class="brand-dim">учёт</span></span></a>
-      <button class="theme-toggle theme-compact" type="button" data-theme-toggle aria-label="Сменить тему"><span class="theme-compact-icon"></span></button>
-      <button class="side-new" data-movement="in" type="button"><span data-icon="plus"></span>Новая операция</button>
-      <nav class="side-nav" aria-label="Разделы приложения">
-        <a href="#overview" data-view="overview"><span data-icon="dashboard"></span>Обзор</a>
-        <a href="#inventory" data-view="inventory"><span data-icon="package"></span>Товары</a>
-        <a href="#movements" data-view="movements"><span data-icon="transfer"></span>Движение</a>
-        <a href="#reports" data-view="reports"><span data-icon="chart"></span>Отчёты</a>
+    <aside class="rail">
+      <a class="brand" href="#overview" aria-label="Складучёт — на главную"><span class="brand-mark" data-icon="warehouse"></span></a>
+      <nav class="rail-nav" aria-label="Разделы приложения">
+        <a href="#overview" data-view="overview"><span data-icon="dashboard"></span><span class="rail-label">Обзор</span></a>
+        <a href="#inventory" data-view="inventory"><span data-icon="package"></span><span class="rail-label">Товары</span></a>
+        <a href="#movements" data-view="movements"><span data-icon="transfer"></span><span class="rail-label">Движение</span></a>
+        <a href="#reports" data-view="reports"><span data-icon="chart"></span><span class="rail-label">Отчёты</span></a>
       </nav>
-      <div class="side-foot">
-        <span class="date-stamp"><span data-icon="calendar"></span><time id="today"></time></span>
-        <button id="theme-toggle" class="theme-toggle" data-theme-toggle type="button" aria-label="Сменить тему"><span id="theme-icon"></span><span id="theme-label">Системная тема</span></button>
+      <div class="rail-foot">
+        <button id="theme-toggle" class="theme-toggle" data-theme-toggle type="button"><span id="theme-icon"></span><span id="theme-label" class="sr-only">Системная тема</span></button>
       </div>
     </aside>
     <div class="workspace">
       <main>
-        <div class="page-heading">
-          <div class="heading-copy"><h1 id="page-title">Обзор склада</h1><p id="page-description">Текущие остатки и движение за последние 7 дней.</p></div>
+        <header class="topbar">
+          <div class="heading-copy">
+            <p class="eyebrow"><span id="db-status" class="db-status">MySQL · подключение…</span><span aria-hidden="true">·</span><time id="today"></time></p>
+            <h1 id="page-title">Обзор склада</h1>
+            <p id="page-description">Текущие остатки и движение за последние 7 дней.</p>
+          </div>
+          <form id="ask" class="ask" role="search">
+            <span data-icon="search"></span>
+            <input id="ask-input" type="search" maxlength="100" placeholder="Найти товар: название, артикул, категория" aria-label="Поиск товаров">
+            <kbd class="ask-kbd" aria-hidden="true">/</kbd>
+          </form>
           <div class="heading-actions">
             <button class="button secondary" data-movement="out"><span data-icon="out"></span>Списание</button>
             <button class="button primary" data-movement="in"><span data-icon="in"></span>Поступление</button>
           </div>
-        </div>
+        </header>
         <p id="message" role="status" class="message" hidden></p>
+
         <section id="overview" aria-labelledby="page-title">
-          <form id="ask" class="ask" role="search">
-            <span data-icon="search"></span>
-            <input id="ask-input" type="search" maxlength="100" placeholder="Найти товар по названию, артикулу или категории…" aria-label="Поиск товаров">
-            <kbd class="ask-kbd" aria-hidden="true">/</kbd>
-            <button class="ask-go" aria-label="Найти"><span data-icon="right"></span></button>
-          </form>
           <div class="stats" id="overview-stats"></div>
           <div class="dashboard-grid">
             <article class="panel chart-panel">
-              <div class="panel-header"><div><h2><span data-icon="chart"></span>Движение товаров</h2><p><span id="chart-period"></span> · шт.</p></div><a class="text-link" href="#reports">К отчётам<span data-icon="right"></span></a></div>
+              <div class="panel-header"><div><h2><span data-icon="chart"></span>Движение за 7 дней</h2><p id="chart-summary"></p></div><a class="text-link" href="#reports">К отчётам<span data-icon="right"></span></a></div>
               <div id="overview-chart"></div>
             </article>
             <article class="panel low-panel">
-              <div class="panel-header"><div><h2><span class="attention-icon" data-icon="alert"></span>Пополнить запас</h2><p>Остаток на уровне минимума или ниже</p></div></div>
+              <div class="panel-header"><div><h2><span class="tone-warn" data-icon="alert"></span>Требуют внимания</h2><p>Остаток на минимуме или ниже</p></div></div>
               <div id="low-stock"></div>
             </article>
           </div>
@@ -62,29 +63,33 @@
             <div id="recent" class="table-scroll"></div>
           </article>
         </section>
+
         <section id="inventory" aria-labelledby="page-title" hidden>
           <article class="panel table-panel">
             <div class="panel-header filter-bar">
               <label class="search"><span data-icon="search"></span><input id="search" type="search" maxlength="100" aria-label="Поиск товаров" placeholder="Название, артикул или категория"></label>
               <label class="inline-label">Остаток <select id="stock-filter"><option value="all">Все</option><option value="normal">В норме</option><option value="low">Низкий</option><option value="empty">Нет в наличии</option></select></label>
-              <button class="button secondary add-product"><span data-icon="plus"></span>Добавить товар</button>
+              <button class="button primary add-product" type="button"><span data-icon="plus"></span>Добавить товар</button>
             </div>
             <div id="inventory-table" class="table-scroll"></div>
           </article>
         </section>
+
         <section id="movements" aria-labelledby="page-title" hidden>
           <article class="panel table-panel">
             <form id="movement-filter" class="panel-header filter-bar">
+              <label class="search"><span data-icon="search"></span><input name="q" type="search" maxlength="100" aria-label="Поиск по товару" placeholder="Товар или артикул"></label>
               <label class="inline-label">С <input required name="start" type="date"></label>
               <label class="inline-label">По <input required name="end" type="date"></label>
-              <label class="inline-label">Операция <select name="kind"><option value="all">Все</option><option value="in">Поступление</option><option value="out">Списание</option></select></label>
+              <label class="inline-label">Тип <select name="kind"><option value="all">Все</option><option value="in">Поступление</option><option value="out">Списание</option></select></label>
               <button class="button secondary">Показать</button>
             </form>
             <div id="movement-table" class="table-scroll"></div>
           </article>
         </section>
+
         <section id="reports" aria-labelledby="page-title" hidden>
-          <form id="report-filter" class="panel filter-bar panel-header">
+          <form id="report-filter" class="panel filter-bar">
             <label class="inline-label">С <input required name="start" type="date"></label>
             <label class="inline-label">По <input required name="end" type="date"></label>
             <button class="button primary">Сформировать</button>
@@ -92,7 +97,7 @@
           </form>
           <div class="stats" id="report-stats"></div>
           <article class="panel chart-panel">
-            <div class="panel-header"><div><h2><span data-icon="chart"></span>Динамика за период</h2><p>Поступление и списание в штуках</p></div></div>
+            <div class="panel-header"><div><h2><span data-icon="chart"></span>Динамика за период</h2><p>Поступление и списание, шт.</p></div></div>
             <div id="report-chart"></div>
           </article>
           <article class="panel table-panel">
@@ -103,22 +108,25 @@
       </main>
     </div>
   </div>
+
   <dialog id="product-dialog" aria-labelledby="product-title">
     <form id="product-form" class="entry-form">
-      <div class="dialog-header"><h2 id="product-title"><span data-icon="package"></span>Новый товар</h2><button type="button" class="icon-button cancel" aria-label="Закрыть" data-icon="close"></button></div>
+      <div class="dialog-header"><h2 id="product-title"><span data-icon="package"></span><span id="product-title-text">Новый товар</span></h2><button type="button" class="icon-button cancel" aria-label="Закрыть" data-icon="close"></button></div>
       <label>Артикул <input name="sku" required maxlength="32" placeholder="Например, WH-901" autofocus></label>
       <label>Название <input name="name" required maxlength="100" placeholder="Например, Коробка XL"></label>
-      <label>Категория <input name="category" required maxlength="60" placeholder="Например, Упаковка"></label>
+      <label>Категория <input name="category" required maxlength="60" placeholder="Например, Упаковка" list="categories"></label>
+      <datalist id="categories"></datalist>
       <label>Минимальный остаток, шт. <input name="minimum" type="number" required min="0" max="1000000" step="1" value="0"></label>
+      <p class="hint">Если остаток опустится до этого числа или ниже, товар попадёт в «Требуют внимания».</p>
       <p class="form-error" role="alert" hidden></p>
-      <div class="dialog-actions"><button type="button" class="button secondary cancel">Отмена</button><button class="button primary">Добавить</button></div>
+      <div class="dialog-actions"><button type="button" class="button secondary cancel">Отмена</button><button class="button primary" id="product-submit">Добавить</button></div>
     </form>
   </dialog>
   <dialog id="movement-dialog" aria-labelledby="movement-title">
     <form id="movement-form" class="entry-form">
       <div class="dialog-header"><h2 id="movement-title"><span data-icon="in"></span><span id="movement-kind">Поступление</span></h2><button type="button" class="icon-button cancel" aria-label="Закрыть" data-icon="close"></button></div>
       <label>Товар <select name="product_id" required autofocus></select></label>
-      <p id="movement-stock" class="muted"></p>
+      <p id="movement-stock" class="stock-hint"></p>
       <label>Количество, шт. <input name="quantity" type="number" required min="1" max="1000000" step="1" placeholder="0"></label>
       <label>Комментарий <textarea name="note" maxlength="240" rows="3" placeholder="Например, поставка по накладной"></textarea></label>
       <p class="form-error" role="alert" hidden></p>

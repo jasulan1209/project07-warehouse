@@ -14,31 +14,34 @@ function savedTheme() {
 
 document.documentElement.dataset.theme = savedTheme();
 
+// Собственный набор иконок: сетка 24×24, линия 1.8, скруглённые концы.
 const iconPaths = {
-  warehouse: 'M2 14V6l6-4 6 4v8M1.5 14h13M5 14V8h6v6M5 11h6',
-  dashboard: 'M3.25 3.25h9.5c.55 0 1 .45 1 1v7.5c0 .55-.45 1-1 1h-9.5c-.55 0-1-.45-1-1v-7.5c0-.55.45-1 1-1ZM2.5 6.5h11m-7 0v6',
-  package: 'M8 1.75 14 5v6L8 14.25 2 11V5l6-3.25ZM2 5l6 3.25L14 5M8 8.25v6M5 3.4l6 3.25',
-  transfer: 'M2.5 5h11m-3-3 3 3-3 3m3 3h-11m3-3-3 3 3 3',
-  chart: 'M2.5 2.5v11h11m-8-3V8m3 2.5v-6m3 6v-4',
-  calendar: 'M4.5 1.75v3m7-3v3M2.5 6.5h11m-10-3h9a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Z',
-  sun: 'M8 1.5v1.25M8 13.25v1.25M1.5 8h1.25m10.5 0h1.25M3.4 3.4l.9.9m7.4 7.4.9.9m0-9.2-.9.9m-7.4 7.4-.9.9M11.25 8a3.25 3.25 0 1 1-6.5 0 3.25 3.25 0 0 1 6.5 0Z',
-  moon: 'M13.75 9.4A5.9 5.9 0 0 1 6.6 2.25 5.8 5.8 0 1 0 13.75 9.4Z',
-  device: 'M2.5 3h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM6 14h4m-2-2v2',
-  in: 'M8 2v7.5m-3-3 3 3 3-3M2 10v2.75c0 .69.56 1.25 1.25 1.25h9.5c.69 0 1.25-.56 1.25-1.25V10',
-  out: 'M8 9.5V2m-3 3 3-3 3 3M2 10v2.75c0 .69.56 1.25 1.25 1.25h9.5c.69 0 1.25-.56 1.25-1.25V10',
-  alert: 'M7.25 2.4a.85.85 0 0 1 1.5 0l5.25 9.8a.85.85 0 0 1-.75 1.25H2.75A.85.85 0 0 1 2 12.2l5.25-9.8ZM8 6v2.75m0 2.25v.1',
-  empty: 'M13.75 8a5.75 5.75 0 1 1-11.5 0 5.75 5.75 0 0 1 11.5 0ZM5.5 8h5',
-  right: 'M2.5 8h11M9.5 4l4 4-4 4',
-  history: 'M2 7a6 6 0 1 1 1.5 5m-1.5-8v3h3m3-3v4l2.5 1.5',
-  search: 'M10.75 10.75 14 14m-1.9-7.4a4.7 4.7 0 1 1-9.4 0 4.7 4.7 0 0 1 9.4 0Z',
-  plus: 'M8 2.5v11m-5.5-5.5h11',
-  download: 'M8 2v8m-3-3 3 3 3-3m-8 6h10',
-  list: 'M2.5 3.5h11m-11 4.5h11m-11 4.5h11M6 3.5v9',
-  close: 'm4 4 8 8m0-8-8 8',
+  warehouse: 'M3.5 20.5V9.6L12 4.5l8.5 5.1v10.9M7.5 20.5v-7h9v7M7.5 17h9',
+  dashboard: 'M4 5.5A1.5 1.5 0 0 1 5.5 4h3A1.5 1.5 0 0 1 10 5.5v5A1.5 1.5 0 0 1 8.5 12h-3A1.5 1.5 0 0 1 4 10.5zM14 5.5A1.5 1.5 0 0 1 15.5 4h3A1.5 1.5 0 0 1 20 5.5v1A1.5 1.5 0 0 1 18.5 8h-3A1.5 1.5 0 0 1 14 6.5zM14 13.5a1.5 1.5 0 0 1 1.5-1.5h3a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-3a1.5 1.5 0 0 1-1.5-1.5zM4 17.5A1.5 1.5 0 0 1 5.5 16h3a1.5 1.5 0 0 1 1.5 1.5v1A1.5 1.5 0 0 1 8.5 20h-3A1.5 1.5 0 0 1 4 18.5z',
+  package: 'M12 3.2 19.8 7.5v9L12 20.8l-7.8-4.3v-9zM4.2 7.5 12 11.8l7.8-4.3M12 11.8v9M8.1 5.35l7.8 4.3',
+  transfer: 'M4 8h15.5M16 4.5 19.5 8 16 11.5M20 16H4.5M8 12.5 4.5 16 8 19.5',
+  chart: 'M4 4v15a1 1 0 0 0 1 1h15M8.5 16v-4M13 16V8M17.5 16v-6',
+  calendar: 'M7.5 3v3.5M16.5 3v3.5M4 10h16M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
+  sun: 'M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M18.5 5.5l-1.4 1.4M6.9 17.1l-1.4 1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
+  moon: 'M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1z',
+  device: 'M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 15V6.5A1.5 1.5 0 0 1 5 5zM9 20.5h6M12 16.5v4',
+  in: 'M12 3.5v10.5M7.5 9.5 12 14l4.5-4.5M4 15.5v2.5A2.5 2.5 0 0 0 6.5 20.5h11a2.5 2.5 0 0 0 2.5-2.5v-2.5',
+  out: 'M12 14V3.5M7.5 8 12 3.5 16.5 8M4 15.5v2.5A2.5 2.5 0 0 0 6.5 20.5h11a2.5 2.5 0 0 0 2.5-2.5v-2.5',
+  alert: 'M10.3 4.3a2 2 0 0 1 3.4 0l7.2 12.6a2 2 0 0 1-1.7 3H4.8a2 2 0 0 1-1.7-3zM12 9.5v4M12 16.6v.1',
+  empty: 'M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0zM8 12h8',
+  right: 'M5 12h13.5M13.5 6.5 19 12l-5.5 5.5',
+  history: 'M3.6 12a8.4 8.4 0 1 0 2.5-6M3.6 4v4h4M12 8v4.4l3 1.8',
+  search: 'M16.2 16.2 20.5 20.5M18.2 10.6a7.6 7.6 0 1 1-15.2 0 7.6 7.6 0 0 1 15.2 0z',
+  plus: 'M12 5v14M5 12h14',
+  download: 'M12 4v10.5M7.5 10 12 14.5 16.5 10M5 19.5h14',
+  list: 'M4 6h16M4 12h16M4 18h16M9.5 6v12',
+  close: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
+  edit: 'M4 20l4.4-1 10.4-10.4a2.1 2.1 0 0 0-3-3L5.4 16 4 20zM14.3 7.1l2.6 2.6',
+  database: 'M4.5 6.5c0-1.7 3.4-3 7.5-3s7.5 1.3 7.5 3-3.4 3-7.5 3-7.5-1.3-7.5-3zM4.5 6.5v11c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-11M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3',
 };
 
 function icon(name) {
-  return `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="${iconPaths[name]}"/></svg>`;
+  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${iconPaths[name]}"/></svg>`;
 }
 
 const select = (selector, root = document) => root.querySelector(selector);
@@ -55,7 +58,7 @@ const labels = {
 };
 const statuses = {normal: 'В норме', low: 'Низкий остаток', empty: 'Нет в наличии'};
 const kinds = {in: 'Поступление', out: 'Списание'};
-const current = { view: '', version: 0, movement: null };
+const current = { view: '', version: 0, movement: null, products: new Map(), editing: null };
 
 function keyDate(date) {
   const part = (number) => String(number).padStart(2, '0');
@@ -75,11 +78,21 @@ function setDefaultPeriods() {
   clock.textContent = today.toLocaleDateString('ru-RU', {day: 'numeric', month: 'long', year: 'numeric'});
 }
 
+let noticeTimer;
 function notice(text = '', error = false) {
   const message = select('#message');
+  clearTimeout(noticeTimer);
   message.textContent = text;
   message.classList.toggle('error', error);
   message.hidden = !text;
+  if (text && !error) noticeTimer = setTimeout(() => { message.hidden = true; }, 4000);
+}
+
+function databaseStatus(online) {
+  const status = select('#db-status');
+  status.classList.toggle('online', online);
+  status.classList.toggle('offline', !online);
+  status.textContent = online ? 'MySQL · в сети' : 'MySQL · нет связи';
 }
 
 function showFormError(form, text = '') {
@@ -92,15 +105,17 @@ function query(path, params) {
   return `${path}?${new URLSearchParams(params)}`;
 }
 
-async function api(path, data) {
+async function api(path, data, method = 'POST') {
   let response;
   try {
     response = await fetch(path, data ? {
-      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data),
+      method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data),
     } : {});
   } catch {
-    throw new Error('Нет связи с локальным сервером. Проверьте запуск и повторите попытку.');
+    databaseStatus(false);
+    throw new Error('Нет связи с сервером. Проверьте подключение и повторите попытку.');
   }
+  databaseStatus(response.status !== 503);
   if (!(response.headers.get('Content-Type') || '').includes('application/json')) {
     throw new Error('Не удалось получить данные от сервера.');
   }
@@ -124,7 +139,7 @@ function table(target, columns, rows, empty, footer = null) {
 
 function metricCards(target, metrics) {
   target.innerHTML = metrics.map(([name, value, mark, tone]) => `
-    <article class="stat"><div class="stat-title"><span class="stat-mark ${tone}">${icon(mark)}</span>${name}</div>
+    <article class="stat ${tone && value ? tone : ''}"><div class="stat-title">${icon(mark)}${name}</div>
     <strong>${formatNumber(value)}</strong></article>`).join('');
 }
 
@@ -190,43 +205,58 @@ function renderMovements(target, items, withNote) {
   table(target, columns, rows, 'За выбранный период операций нет.');
 }
 
+function renderCategories(products) {
+  const names = [...new Set(products.map((item) => item.category))].sort((a, b) => a.localeCompare(b, 'ru'));
+  select('#categories').innerHTML = names.map((name) => `<option value="${escapeHtml(name)}"></option>`).join('');
+}
+
 function renderOverview(inventory, report, movements) {
   const {summary, products} = inventory;
   metricCards(select('#overview-stats'), [
     ['Товарных позиций', summary.products, 'package', ''],
     ['Единиц на складе', summary.units, 'warehouse', ''],
-    ['Низкий остаток', summary.low, 'alert', 'attention-icon'],
-    ['Нет в наличии', summary.empty, 'empty', 'danger-icon'],
+    ['Низкий остаток', summary.low, 'alert', 'warn'],
+    ['Нет в наличии', summary.empty, 'empty', 'danger'],
   ]);
-  select('#chart-period').textContent = shortDate(report.start) + ' — ' + shortDate(report.end);
+  select('#chart-summary').innerHTML = `${shortDate(report.start)} — ${shortDate(report.end)} · <b class="tone-in">+${formatNumber(report.summary.received)}</b> / <b class="tone-out">−${formatNumber(report.summary.written_off)}</b> шт.`;
   renderChart(select('#overview-chart'), report.days);
+  renderCategories(products);
   const attention = products.filter((product) => product.status !== 'normal').sort((a, b) => a.stock - b.stock);
   const panel = select('#low-stock');
   if (!attention.length) {
     panel.innerHTML = `<p class="empty-state">${products.length ? 'Все остатки выше минимума.' : 'Добавьте первый товар, чтобы отслеживать остатки.'}</p>`;
   } else {
-    const records = attention.slice(0, 4).map((product) => `<li><div><strong>${escapeHtml(product.name)}</strong>
-      <small>${escapeHtml(product.sku)} · минимум ${formatNumber(product.minimum)} шт.</small></div>
-      <div class="replenish">${badge(`${formatNumber(product.stock)} шт.`, product.status)}<button class="row-action" data-movement="in" data-product="${product.id}" aria-label="Пополнить запас: ${escapeHtml(product.name)}">${icon("in")}Принять</button></div></li>`);
+    const records = attention.slice(0, 4).map((product) => {
+      const share = product.minimum ? Math.min(100, Math.round(100 * product.stock / product.minimum)) : 0;
+      const note = product.status === 'empty' ? 'нет в наличии'
+        : product.stock < product.minimum ? `ниже минимума ${formatNumber(product.minimum)} шт.` : 'на минимуме';
+      return `<li class="attention ${product.status}">
+        <div class="attention-top"><strong>${escapeHtml(product.name)}</strong><span class="attention-qty">${formatNumber(product.stock)} / ${formatNumber(product.minimum)}</span></div>
+        <div class="meter" role="img" aria-label="Остаток ${formatNumber(product.stock)} из минимума ${formatNumber(product.minimum)}"><i style="width:${share}%"></i></div>
+        <div class="attention-foot"><small>${escapeHtml(product.sku)} · ${note}</small><button class="row-action" data-movement="in" data-product="${product.id}" aria-label="Принять: ${escapeHtml(product.name)}">${icon('in')}Принять</button></div>
+      </li>`;
+    });
     panel.innerHTML = `<ul class="low-list">${records.join('')}</ul>`;
   }
-  panel.insertAdjacentHTML('beforeend', `<a class="text-link stock-link" href="#inventory">Открыть товары${icon("right")}</a>`);
-  renderMovements(select('#recent'), movements.slice(0, 4), false);
+  panel.insertAdjacentHTML('beforeend', `<a class="text-link stock-link" href="#inventory">Все товары${icon('right')}</a>`);
+  renderMovements(select('#recent'), movements.slice(0, 5), false);
 }
 
 function renderInventory({products, summary}) {
+  current.products = new Map(products.map((item) => [item.id, item]));
+  renderCategories(products);
   table(select('#inventory-table'), ['Артикул', 'Товар', 'Категория', numberColumn('Остаток, шт.'), numberColumn('Минимум, шт.'), 'Статус', 'Операции'], 
     products.map((item) => [skuCell(item.sku), `<strong>${escapeHtml(item.name)}</strong>`, escapeHtml(item.category),
       numberCell(item.stock), numberCell(item.minimum), badge(statuses[item.status], item.status),
-      `<div class="row-actions"><button class="row-action" data-movement="in" data-product="${item.id}" aria-label="Принять: ${escapeHtml(item.name)}">${icon("in")}Принять</button><button class="row-action" data-movement="out" data-product="${item.id}" aria-label="Списать: ${escapeHtml(item.name)}" ${item.stock ? '' : 'disabled'}>${icon("out")}Списать</button></div>`]),
+      `<div class="row-actions"><button class="row-action" data-movement="in" data-product="${item.id}" aria-label="Принять: ${escapeHtml(item.name)}">${icon("in")}Принять</button><button class="row-action" data-movement="out" data-product="${item.id}" aria-label="Списать: ${escapeHtml(item.name)}" ${item.stock ? '' : 'disabled'}>${icon("out")}Списать</button><button class="row-action icon-only" data-edit="${item.id}" aria-label="Изменить: ${escapeHtml(item.name)}" title="Изменить карточку товара">${icon("edit")}</button></div>`]),
     summary.products ? 'По заданным условиям товары не найдены.' : 'Каталог пуст. Добавьте первый товар.');
 }
 
 function renderReport(report) {
   const {summary, days, products, start, end} = report;
   metricCards(select('#report-stats'), [
-    ['На начало, шт.', summary.opening, 'history', ''], ['Поступило, шт.', summary.received, 'in', 'success-icon'],
-    ['Списано, шт.', summary.written_off, 'out', ''], ['На конец, шт.', summary.closing, 'package', ''],
+    ['На начало, шт.', summary.opening, 'history', ''], ['Поступило, шт.', summary.received, 'in', 'in'],
+    ['Списано, шт.', summary.written_off, 'out', 'out'], ['На конец, шт.', summary.closing, 'package', ''],
   ]);
   renderChart(select('#report-chart'), days);
   const quantities = (item) => ['opening', 'received', 'written_off', 'closing'].map((key) => numberCell(item[key]));
@@ -284,7 +314,6 @@ function initApp() {
     document.documentElement.dataset.theme = name;
     select('#theme-icon').innerHTML = icon(themeIcons[name]);
     select('#theme-label').textContent = themeNames[name];
-    for (const node of selectAll('.theme-compact-icon')) node.innerHTML = icon(themeIcons[name]);
     for (const button of selectAll('[data-theme-toggle]')) button.title = themeNames[name] + ' — нажмите, чтобы сменить';
   };
   for (const target of selectAll('[data-icon]')) target.innerHTML = icon(target.dataset.icon);
@@ -300,9 +329,7 @@ function initApp() {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
     if ((event.key === '/' && !typing) || (event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey))) {
       event.preventDefault();
-      const target = current.view === 'inventory' ? select('#search') : select('#ask-input');
-      if (current.view !== 'inventory' && current.view !== 'overview') location.hash = '#overview';
-      setTimeout(() => target.focus(), 0);
+      (current.view === 'inventory' ? select('#search') : select('#ask-input')).focus();
     }
   });
 
@@ -311,9 +338,15 @@ function initApp() {
   const movementDialog = select('#movement-dialog');
   const movementForm = select('#movement-form');
 
-  function openProduct() {
+  function openProduct(product = null) {
     productForm.reset();
     showFormError(productForm);
+    current.editing = product ? product.id : null;
+    select('#product-title-text').textContent = product ? 'Изменить товар' : 'Новый товар';
+    select('#product-submit').textContent = product ? 'Сохранить' : 'Добавить';
+    if (product) {
+      for (const field of ['sku', 'name', 'category', 'minimum']) productForm.elements[field].value = product[field];
+    }
     productDialog.showModal();
   }
 
@@ -369,7 +402,7 @@ function initApp() {
     }
   }
 
-  function bindEntry(form, path, payload, success) {
+  function bindEntry(form, target, payload, success) {
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (form.dataset.saving) return;
@@ -378,9 +411,11 @@ function initApp() {
       form.dataset.saving = 'true';
       submit.disabled = true;
       try {
-        await api(path, payload(Object.fromEntries(new FormData(form))));
+        const [path, method, message] = target();
+        await api(path, payload(Object.fromEntries(new FormData(form))), method);
         form.closest('dialog').close();
-        if (form === productForm && current.view === 'inventory') {
+        success = message;
+        if (form === productForm && current.view === 'inventory' && !current.editing) {
           select('#search').value = '';
           select('#stock-filter').value = 'all';
         }
@@ -395,8 +430,11 @@ function initApp() {
     });
   }
 
-  bindEntry(productForm, '/api/products', (fields) => ({...fields, minimum: Number(fields.minimum)}), 'Товар добавлен.');
-  bindEntry(movementForm, '/api/movements', (fields) => {
+  bindEntry(productForm, () => (current.editing
+    ? [`/api/products/${current.editing}`, 'PUT', 'Карточка товара сохранена.']
+    : ['/api/products', 'POST', 'Товар добавлен.']),
+  (fields) => ({...fields, minimum: Number(fields.minimum)}), '');
+  bindEntry(movementForm, () => ['/api/movements', 'POST', 'Операция проведена.'], (fields) => {
     const data = {...fields, product_id: Number(fields.product_id), quantity: Number(fields.quantity), kind: current.movement.kind};
     const signature = JSON.stringify(data);
     if (current.movement.signature !== signature) {
@@ -414,10 +452,12 @@ function initApp() {
       if (!select('form', dialog).dataset.saving) dialog.close();
     });
   }
-  for (const button of selectAll('.add-product')) button.addEventListener('click', openProduct);
+  for (const button of selectAll('.add-product')) button.addEventListener('click', () => openProduct());
   document.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-movement]');
     if (button) openMovement(button);
+    const edit = event.target.closest('button[data-edit]');
+    if (edit) openProduct(current.products.get(Number(edit.dataset.edit)));
   });
   for (const form of selectAll('#movement-filter, #report-filter')) form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -438,6 +478,10 @@ function initApp() {
   select('#search').addEventListener('input', () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => { if (current.view === 'inventory') refresh(); }, 120);
+  });
+  select('#movement-filter').elements.q.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { if (current.view === 'movements') refresh(); }, 200);
   });
   window.addEventListener('hashchange', navigate);
   setDefaultPeriods();

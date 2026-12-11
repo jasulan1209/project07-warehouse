@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
 import os
+import re
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -93,6 +94,9 @@ class WarehouseHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         self.handle_request(self.write_route)
 
+    def do_PUT(self):
+        self.handle_request(self.update_route)
+
     def handle_request(self, route):
         try:
             self.check_host()
@@ -120,7 +124,7 @@ class WarehouseHandler(BaseHTTPRequestHandler):
         if url.path == '/api/inventory':
             self.json_response(200, warehouse.inventory(get('q'), get('status', 'all')))
         elif url.path == '/api/movements':
-            self.json_response(200, warehouse.movements(get('start'), get('end'), get('kind', 'all')))
+            self.json_response(200, warehouse.movements(get('start'), get('end'), get('kind', 'all'), get('q')))
         elif url.path in ('/api/report', '/api/report.csv'):
             report = warehouse.report(get('start'), get('end'))
             if url.path.endswith('.csv'):
@@ -139,6 +143,14 @@ class WarehouseHandler(BaseHTTPRequestHandler):
             self.json_response(200 if result['replayed'] else 201, result)
         else:
             raise InputError('Страница не найдена.', 404)
+
+
+    def update_route(self, url):
+        # PUT /api/products/<id> — изменить карточку товара
+        match = re.fullmatch(r'/api/products/([1-9][0-9]{0,9})', url.path)
+        if not match:
+            raise InputError('Страница не найдена.', 404)
+        self.json_response(200, self.server.warehouse.update_product(int(match.group(1)), self.json_body()))
 
 
 class WarehouseServer(ThreadingHTTPServer):

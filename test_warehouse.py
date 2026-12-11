@@ -40,13 +40,13 @@ class WarehouseTests(unittest.TestCase):
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
 
-    def call(self, path, data=None):
+    def call(self, path, data=None, method=None):
         connection = HTTPConnection('127.0.0.1', self.server.server_port, timeout=5)
         try:
             if data is None:
-                connection.request('GET', path)
+                connection.request(method or 'GET', path)
             else:
-                connection.request('POST', path, json.dumps(data).encode('utf-8'), {'Content-Type': 'application/json'})
+                connection.request(method or 'POST', path, json.dumps(data).encode('utf-8'), {'Content-Type': 'application/json'})
             response = connection.getresponse()
             contents = response.read()
             if response.headers.get_content_type() == 'application/json':
@@ -130,6 +130,32 @@ class WarehouseTests(unittest.TestCase):
         rows = list(csv.reader(io.StringIO(content.decode('utf-8-sig')), delimiter=';'))
         self.assertEqual(rows[2], ['WH-900', 'Коробка XL', 'Упаковка', '20', '9', '4', '25'])
         self.assertEqual(rows[-1][3:], ['20', '9', '4', '25'])
+
+    def test_update_product_recomputes_status(self):
+        product = self.create(minimum=5)[1]['id']
+        self.create('WH-777', 'Другой товар')
+        self.movement(product, 'in', 8)
+        self.assertEqual(self.inventory(q='WH-900')['products'][0]['status'], 'normal')
+        edit = {'sku': 'wh-900', 'name': 'Коробка XXL', 'category': 'Тара', 'minimum': 10}
+        self.assertEqual(self.call(f'/api/products/{product}', edit, 'PUT')[0], 200)
+        item = self.inventory(q='WH-900')['products'][0]
+        self.assertEqual((item['name'], item['category'], item['minimum'], item['stock'], item['status']),
+                         ('Коробка XXL', 'Тара', 10, 8, 'low'))
+        self.assertEqual(self.call(f'/api/products/{product}', {**edit, 'sku': 'WH-777'}, 'PUT')[0], 409)
+        self.assertEqual(self.call('/api/products/999999', edit, 'PUT')[0], 404)
+        self.assertEqual(self.call(f'/api/products/{product}', {**edit, 'minimum': -1}, 'PUT')[0], 400)
+        self.assertEqual(self.call('/api/products/abc', edit, 'PUT')[0], 404)
+
+    def test_movement_search(self):
+        first = self.create()[1]['id']
+        second = self.create('WH-555', 'Скотч 100%')[1]['id']
+        self.movement(first, 'in', 3)
+        self.movement(second, 'in', 4)
+        found = self.call('/api/movements?' + urlencode({'q': 'скотч'}))[1]
+        self.assertEqual([row['sku'] for row in found], ['WH-555'])
+        self.assertEqual(len(self.call('/api/movements?' + urlencode({'q': '100%'}))[1]), 1)
+        self.assertEqual(len(self.call('/api/movements?' + urlencode({'q': '%'}))[1]), 1)
+        self.assertEqual(len(self.call('/api/movements')[1]), 2)
 
     def test_invalid_report_dates(self):
         self.assertEqual(self.call('/api/report?start=invalid')[0], 400)

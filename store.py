@@ -44,6 +44,11 @@ def int_field(data, key, label, minimum=1, maximum=MAX_QUANTITY):
     return value
 
 
+def like_pattern(query):
+    """Шаблон для LIKE: поиск подстроки; символы % и _ экранируются и ищутся буквально."""
+    return '%' + re.sub(r'([\\%_])', r'\\\1', query.strip()) + '%'
+
+
 def report_period(start, end):
     today = date.today()
     try:
@@ -193,13 +198,19 @@ class Warehouse:
                         (product_id, kind, quantity, happened, 'Демонстрационная операция', f'demo-{sku}-{number}'),
                     )
 
-    def add_product(self, data):
+    @staticmethod
+    def product_fields(data):
+        """Проверяет поля карточки товара (общие для добавления и изменения)."""
         sku = text_field(data, 'sku', 'Артикул', 32).upper()
         if not re.fullmatch(r'[A-ZА-ЯЁ0-9._-]{1,32}', sku):
             raise InputError('Для артикула используйте буквы, цифры, точку, дефис или подчёркивание.')
         name = text_field(data, 'name', 'Название', 100)
         category = text_field(data, 'category', 'Категория', 60)
         minimum = int_field(data, 'minimum', 'Минимальный остаток', minimum=0)
+        return sku, name, category, minimum
+
+    def add_product(self, data):
+        sku, name, category, minimum = self.product_fields(data)
         with self.connection(write=True) as db:
             if db.execute('SELECT 1 FROM products WHERE sku = %s', (sku,)).fetchone():
                 raise InputError('Товар с таким артикулом уже есть.', 409)
@@ -213,6 +224,27 @@ class Warehouse:
                     raise InputError('Товар с таким артикулом уже есть.', 409) from exc
                 raise
         return {'id': item_id}
+
+    def update_product(self, product_id, data):
+        """Изменяет карточку товара: артикул, название, категорию и минимальный остаток.
+
+        Журнал операций не меняется, поэтому остаток после правки остаётся прежним,
+        а статус («В норме» / «Низкий остаток») пересчитается по новому минимуму.
+        """
+        sku, name, category, minimum = self.product_fields(data)
+        with self.connection(write=True) as db:
+            if db.execute('SELECT id FROM products WHERE id = %s FOR UPDATE', (product_id,)).fetchone() is None:
+                raise InputError('Товар не найден.', 404)
+            if db.execute('SELECT 1 FROM products WHERE sku = %s AND id <> %s', (sku, product_id)).fetchone():
+                raise InputError('Товар с таким артикулом уже есть.', 409)
+            try:
+                db.execute('UPDATE products SET sku = %s, name = %s, category = %s, minimum = %s WHERE id = %s',
+                           (sku, name, category, minimum, product_id))
+            except pymysql.IntegrityError as exc:
+                if exc.args[0] == ER.DUP_ENTRY:
+                    raise InputError('Товар с таким артикулом уже есть.', 409) from exc
+                raise
+        return {'id': product_id}
 
     def add_movement(self, data):
         product_id = int_field(data, 'product_id', 'Товар', maximum=2**63 - 1)
@@ -255,7 +287,7 @@ class Warehouse:
             raise InputError('Неизвестный фильтр остатков.')
         # Поиск без учёта регистра: так работает сравнение utf8mb4_unicode_ci.
         # Символы % и _ экранируются, чтобы искались буквально.
-        pattern = '%' + re.sub(r'([\\%_])', r'\\\1', query.strip()) + '%'
+        pattern = like_pattern(query)
         with self.connection(snapshot=True) as db:
             summary = db.execute('''
                 SELECT COUNT(*) AS products, COALESCE(SUM(stock), 0) AS units,
@@ -272,17 +304,21 @@ class Warehouse:
             products = [plain(row) for row in rows if status == 'all' or row['status'] == status]
         return {'summary': plain(summary), 'products': products}
 
-    def movements(self, start, end, kind='all'):
+    def movements(self, start, end, kind='all', query=''):
         first, last = report_period(start, end)
         if kind not in ('all', 'in', 'out'):
             raise InputError('Неизвестный тип операции.')
+        if len(query) > 100:
+            raise InputError('Поисковый запрос слишком длинный.')
+        pattern = like_pattern(query)
         with self.connection() as db:
             rows = db.execute('''
                 SELECT m.id, m.kind, m.quantity, m.recorded_at, m.note, p.sku, p.name
                 FROM movements m JOIN products p ON p.id = m.product_id
                 WHERE m.recorded_at BETWEEN %s AND %s AND (%s = 'all' OR m.kind = %s)
+                  AND (p.sku LIKE %s OR p.name LIKE %s)
                 ORDER BY m.recorded_at DESC, m.id DESC
-            ''', (datetime.combine(first, time.min), datetime.combine(last, time(23, 59, 59)), kind, kind))
+            ''', (datetime.combine(first, time.min), datetime.combine(last, time(23, 59, 59)), kind, kind, pattern, pattern))
             return [plain(row) for row in rows]
 
     def report(self, start, end):
