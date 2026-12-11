@@ -112,7 +112,8 @@
   <dialog id="product-dialog" aria-labelledby="product-title">
     <form id="product-form" class="entry-form">
       <div class="dialog-header"><h2 id="product-title"><span data-icon="package"></span><span id="product-title-text">Новый товар</span></h2><button type="button" class="icon-button cancel" aria-label="Закрыть" data-icon="close"></button></div>
-      <label>Артикул <input name="sku" required maxlength="32" placeholder="Например, WH-901" autofocus></label>
+      <label>Артикул <input name="sku" required maxlength="32" placeholder="Например, WH-901" autocomplete="off" spellcheck="false" autofocus aria-describedby="sku-status"></label>
+      <p id="sku-status" class="field-status" aria-live="polite"></p>
       <label>Название <input name="name" required maxlength="100" placeholder="Например, Коробка XL"></label>
       <label>Категория <input name="category" required maxlength="60" placeholder="Например, Упаковка" list="categories"></label>
       <datalist id="categories"></datalist>

@@ -98,7 +98,8 @@ h1 { margin-top: 6px; font-size: clamp(24px, 2.4vw, 30px); font-weight: 600; lin
   height: 46px; padding: 0 10px 0 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border-strong); color: var(--muted);
 }
 .ask:focus-within { border-color: var(--accent-ink); }
-.ask input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 14px; }
+.ask input, .ask input:focus { flex: 1; min-width: 0; min-height: 0; height: 100%; padding: 0; border: 0; outline: 0; box-shadow: none; background: transparent; color: var(--ink); font-size: 14px; }
+.ask:focus-within { box-shadow: 0 0 0 3px light-dark(#c5f04f55, #c5f04f22); }
 .ask-kbd { font: 500 11px var(--mono); padding: 2px 7px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--muted); }
 .ask:focus-within .ask-kbd { display: none; }
 .heading-actions, .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -225,13 +226,21 @@ input, select, textarea {
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent-ink); box-shadow: 0 0 0 3px light-dark(#c5f04f55, #c5f04f22); }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 input[type='date'] { font-family: var(--mono); font-size: 13px; }
+select {
+  appearance: none; -webkit-appearance: none; padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b979d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 16px 16px;
+}
+select:hover { border-color: var(--muted); }
+select option { background: var(--panel); color: var(--ink); }
 .search { display: flex; align-items: center; gap: 9px; flex: 1 1 240px; max-width: 380px; height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--panel-2); color: var(--muted); }
 .search:focus-within { border-color: var(--accent-ink); box-shadow: 0 0 0 3px light-dark(#c5f04f55, #c5f04f22); }
 .search .icon { width: 16px; height: 16px; }
-.search input { width: 100%; min-width: 0; min-height: 0; height: 100%; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.search input, .search input:focus { width: 100%; min-width: 0; min-height: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; box-shadow: none; }
 
 /* ---------- диалоги ---------- */
 dialog { width: min(480px, calc(100% - 24px)); padding: 0; border: 1px solid var(--border-strong); border-radius: 18px; color: var(--ink); background: var(--panel); box-shadow: 0 30px 80px -20px #000a; }
+dialog:focus, dialog:focus-visible { outline: none; }
 dialog::backdrop { background: light-dark(#11161a66, #000000a6); backdrop-filter: blur(3px); }
 .entry-form { display: grid; gap: 14px; padding: 22px; }
 .entry-form label { display: grid; gap: 6px; font-size: 13px; font-weight: 500; color: var(--muted); }
@@ -242,6 +251,14 @@ dialog::backdrop { background: light-dark(#11161a66, #000000a6); backdrop-filter
 .dialog-header h2 .icon { color: var(--accent-ink); width: 20px; height: 20px; }
 .dialog-actions { justify-content: flex-end; margin-top: 4px; }
 .hint { color: var(--muted); font-size: 12.5px; margin-top: -6px; }
+.field-status { display: flex; align-items: center; gap: 6px; margin-top: -6px; font-size: 12.5px; color: var(--muted); }
+.field-status:empty { display: none; }
+.field-status kbd { font: 500 11px var(--mono); padding: 1px 6px; border: 1px solid var(--border-strong); border-radius: 5px; color: var(--ink); }
+.field-status b { font: 600 12.5px var(--mono); color: var(--accent-ink); }
+.field-status.taken { color: var(--danger); }
+.field-status.taken b { color: var(--danger); }
+.field-status.free { color: var(--in); }
+.entry-form input[aria-invalid='true'] { border-color: var(--danger); box-shadow: 0 0 0 3px light-dark(#b2382a22, #ff807022); }
 .stock-hint { padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); font: 13px var(--mono); }
 .stock-hint:empty { display: none; }
 .form-error { padding: 10px 12px; border-radius: 10px; color: var(--danger); background: var(--danger-bg); border: 1px solid var(--danger-line); font-size: 13px; }

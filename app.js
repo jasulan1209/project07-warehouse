@@ -307,6 +307,22 @@ function navigate() {
   refresh();
 }
 
+// Следующий свободный артикул: берём самый частый префикс (например, «WH-»)
+// и прибавляем единицу к наибольшему номеру с этим префиксом.
+function suggestSku(products) {
+  const taken = new Set(products.map((item) => item.sku.toUpperCase()));
+  const parsed = products.map((item) => item.sku.toUpperCase().match(/^(.*?)(\d+)$/)).filter(Boolean);
+  if (!parsed.length) return taken.has('WH-101') ? '' : 'WH-101';
+  const counts = new Map();
+  for (const [, prefix] of parsed) counts.set(prefix, (counts.get(prefix) || 0) + 1);
+  const prefix = [...counts].sort((a, b) => b[1] - a[1])[0][0];
+  const numbers = parsed.filter((match) => match[1] === prefix).map((match) => match[2]);
+  const width = Math.max(...numbers.map((number) => number.length));
+  let next = Math.max(...numbers.map(Number)) + 1;
+  while (taken.has(prefix + String(next).padStart(width, '0'))) next += 1;
+  return prefix + String(next).padStart(width, '0');
+}
+
 function initApp() {
   const order = ['system', 'light', 'dark'];
   const themeNames = {system: 'Системная тема', light: 'Светлая тема', dark: 'Тёмная тема'};
@@ -326,6 +342,7 @@ function initApp() {
     });
   }
   document.addEventListener('keydown', (event) => {
+    if (select('dialog[open]') || event.altKey || event.repeat) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
     if ((event.key === '/' && !typing) || (event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey))) {
       event.preventDefault();
@@ -338,16 +355,72 @@ function initApp() {
   const movementDialog = select('#movement-dialog');
   const movementForm = select('#movement-form');
 
+  const skuField = productForm.elements.sku;
+  const skuStatus = select('#sku-status');
+  const sku = { list: [], suggestion: '' };
+
+  function checkSku() {
+    const value = skuField.value.trim().toUpperCase();
+    skuStatus.className = 'field-status';
+    skuField.removeAttribute('aria-invalid');
+    skuField.setCustomValidity('');
+    if (!value) {
+      skuStatus.innerHTML = sku.suggestion
+        ? `Свободный артикул: <b>${escapeHtml(sku.suggestion)}</b> — нажмите <kbd>Tab</kbd>, чтобы подставить`
+        : '';
+      return;
+    }
+    const owner = sku.list.find((item) => item.sku.toUpperCase() === value && item.id !== current.editing);
+    let problem = '';
+    if (!/^[A-ZА-ЯЁ0-9._-]{1,32}$/.test(value)) problem = 'Только буквы, цифры, точка, дефис и подчёркивание.';
+    else if (owner) problem = `Артикул <b>${escapeHtml(value)}</b> уже занят: ${escapeHtml(owner.name)}.`;
+    if (problem) {
+      skuStatus.classList.add('taken');
+      skuStatus.innerHTML = problem;
+      skuField.setAttribute('aria-invalid', 'true');
+      skuField.setCustomValidity(owner ? 'Артикул уже занят' : 'Недопустимые символы');
+    } else if (!current.editing || value !== (current.products.get(current.editing)?.sku || '').toUpperCase()) {
+      skuStatus.classList.add('free');
+      skuStatus.innerHTML = `Артикул <b>${escapeHtml(value)}</b> свободен`;
+    } else {
+      skuStatus.innerHTML = '';
+    }
+  }
+
+  async function loadSkuList() {
+    try {
+      sku.list = (await api('/api/inventory')).products;
+    } catch {
+      sku.list = [...current.products.values()];
+    }
+    sku.suggestion = current.editing ? '' : suggestSku(sku.list);
+    if (!current.editing && sku.suggestion) skuField.placeholder = sku.suggestion;
+    checkSku();
+  }
+
+  skuField.addEventListener('input', checkSku);
+  skuField.addEventListener('keydown', (event) => {
+    // Tab в пустом поле подставляет предложенный артикул, фокус уходит дальше как обычно
+    if (event.key === 'Tab' && !event.shiftKey && !skuField.value && sku.suggestion) {
+      skuField.value = sku.suggestion;
+      checkSku();
+    }
+  });
+
   function openProduct(product = null) {
     productForm.reset();
     showFormError(productForm);
     current.editing = product ? product.id : null;
+    sku.suggestion = '';
+    skuField.placeholder = 'Например, WH-901';
     select('#product-title-text').textContent = product ? 'Изменить товар' : 'Новый товар';
     select('#product-submit').textContent = product ? 'Сохранить' : 'Добавить';
     if (product) {
       for (const field of ['sku', 'name', 'category', 'minimum']) productForm.elements[field].value = product[field];
     }
+    checkSku();
     productDialog.showModal();
+    loadSkuList();
   }
 
   function showStock() {
