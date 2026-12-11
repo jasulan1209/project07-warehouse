@@ -27,13 +27,13 @@ classDiagram
   class InputError {
     +status: int
   }
-  class SQLite {
-    products
-    movements
+  class MySQL {
+    products (InnoDB)
+    movements (InnoDB)
     inventory (VIEW)
   }
   WarehouseServer "1" o-- "1" Warehouse
   WarehouseServer ..> WarehouseHandler : создаёт
   WarehouseHandler ..> Warehouse : вызывает
   Warehouse ..> InputError : выбрасывает
-  Warehouse --> SQLite : SQL
+  Warehouse --> MySQL : PyMySQL

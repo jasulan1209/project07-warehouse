@@ -4,12 +4,13 @@ sequenceDiagram
   participant B as Браузер (app.js)
   participant H as WarehouseHandler
   participant W as Warehouse
-  participant DB as SQLite
+  participant DB as MySQL
   U->>B: Заполняет форму «Списание»
   B->>H: POST /api/movements {product_id, kind:"out", quantity, request_id}
   H->>H: check_host(), разбор JSON
   H->>W: add_movement(data)
-  W->>DB: BEGIN IMMEDIATE
+  W->>DB: START TRANSACTION (READ COMMITTED)
+  W->>DB: SELECT … FROM products FOR UPDATE
   W->>DB: SELECT stock FROM inventory
   alt Остатка достаточно
     W->>DB: INSERT INTO movements

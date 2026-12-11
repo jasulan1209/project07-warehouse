@@ -5,8 +5,9 @@ import io
 import json
 import os
 from pathlib import Path
-import sqlite3
 from urllib.parse import parse_qs, urlsplit
+
+import pymysql
 
 from store import InputError, Warehouse
 
@@ -43,7 +44,8 @@ class WarehouseHandler(BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
-        self.send_header('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'")
+        self.send_header('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                         "font-src https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'")
         if filename:
             self.send_header('Content-Disposition', f'attachment; filename="{filename}"')
         self.end_headers()
@@ -97,8 +99,8 @@ class WarehouseHandler(BaseHTTPRequestHandler):
             route(urlsplit(self.path))
         except InputError as exc:
             self.json_response(exc.status, {'error': str(exc)})
-        except sqlite3.Error as exc:
-            self.log_error('SQLite: %s', exc)
+        except pymysql.MySQLError as exc:
+            self.log_error('MySQL: %s', exc)
             self.json_response(503, {'error': 'Хранилище временно недоступно. Повторите попытку.'})
         except (ConnectionError, TimeoutError):
             self.close_connection = True
@@ -150,22 +152,41 @@ def main():
     parser = argparse.ArgumentParser(description='Локальная система складского учёта')
     public = bool(os.environ.get('PORT'))
     parser.add_argument('--port', type=int, default=int(os.environ.get('PORT', 8077)))
-    parser.add_argument('--db', type=Path, help='путь к файлу SQLite')
-    parser.add_argument('--demo', action='store_true', help='показать образец учёта на демонстрационных данных')
+    parser.add_argument('--demo', action='store_true', help='заполнить пустую базу демонстрационными данными')
+    mysql = parser.add_argument_group('подключение к MySQL (по умолчанию — как в XAMPP: root без пароля)')
+    mysql.add_argument('--db', help='имя базы данных (по умолчанию warehouse или MYSQL_DATABASE)')
+    mysql.add_argument('--host', help='адрес сервера MySQL (127.0.0.1 или MYSQL_HOST)')
+    mysql.add_argument('--mysql-port', type=int, help='порт MySQL (3306 или MYSQL_PORT)')
+    mysql.add_argument('--user', help='пользователь MySQL (root или MYSQL_USER)')
+    mysql.add_argument('--password', help='пароль MySQL (пустой или MYSQL_PASSWORD)')
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error('допустимый номер порта от 0 до 65535')
-    path = args.db or ROOT / 'data' / ('demo.sqlite3' if args.demo else 'warehouse.sqlite3')
-    warehouse = Warehouse(path)
+    try:
+        warehouse = Warehouse({'database': args.db, 'host': args.host, 'port': args.mysql_port,
+                               'user': args.user, 'password': args.password})
+    except ValueError as exc:
+        parser.error(str(exc))
+    config = warehouse.config
     try:
         with WarehouseServer(args.port, warehouse, public) as server:
             warehouse.initialize(args.demo)
             print(f'Складской учёт: http://127.0.0.1:{server.server_port}/', flush=True)
-            print(f'База данных: {path.resolve()}\nДля остановки нажмите Ctrl+C.', flush=True)
+            print(f"База данных MySQL: {config['user']}@{config['host']}:{config['port']}/{config['database']}", flush=True)
+            print('Просмотр таблиц: http://localhost/phpmyadmin\nДля остановки нажмите Ctrl+C.', flush=True)
             server.serve_forever()
     except KeyboardInterrupt:
         pass
-    except (OSError, sqlite3.Error) as exc:
+    except pymysql.MySQLError as exc:
+        code = exc.args[0] if exc.args else None
+        hint = {
+            2003: 'MySQL не отвечает. Запустите MySQL в панели XAMPP (кнопка Start) и повторите.',
+            1045: 'Неверный логин или пароль MySQL. Укажите --user и --password.',
+            1698: 'MySQL отказал в доступе этому пользователю. Укажите --user и --password.',
+            1044: 'У пользователя нет прав на эту базу данных.',
+        }.get(code, '')
+        parser.exit(1, f'Ошибка MySQL: {exc}\n{hint}\n')
+    except OSError as exc:
         parser.exit(1, f'Ошибка запуска: {exc}\n')
 
 

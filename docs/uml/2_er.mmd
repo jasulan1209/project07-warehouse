@@ -1,25 +1,26 @@
 erDiagram
   PRODUCTS ||--o{ MOVEMENTS : "имеет"
   PRODUCTS {
-    INTEGER id PK
-    TEXT sku UK "артикул"
-    TEXT name "название"
-    TEXT category "категория"
-    INTEGER minimum "мин. остаток"
+    INT id PK "AUTO_INCREMENT"
+    VARCHAR32 sku UK "артикул"
+    VARCHAR100 name "название"
+    VARCHAR60 category "категория"
+    INT minimum "мин. остаток"
+    DATETIME created_at "дата добавления"
   }
   MOVEMENTS {
-    INTEGER id PK
-    INTEGER product_id FK
-    TEXT kind "in | out"
-    INTEGER quantity "1..1 000 000"
-    TEXT recorded_at "дата и время"
-    TEXT note "комментарий"
-    TEXT request_id UK "защита от дублей"
+    INT id PK "AUTO_INCREMENT"
+    INT product_id FK "ON DELETE RESTRICT"
+    ENUM kind "in или out"
+    INT quantity "1..1 000 000"
+    DATETIME recorded_at "дата и время"
+    VARCHAR240 note "комментарий"
+    CHAR36 request_id UK "защита от дублей"
   }
   INVENTORY_VIEW {
-    INTEGER id
-    TEXT sku
-    TEXT name
-    INTEGER stock "SUM(in) - SUM(out)"
+    INT id
+    VARCHAR sku
+    VARCHAR name
+    INT stock "SUM(in) - SUM(out)"
   }
-  PRODUCTS ||..|| INVENTORY_VIEW : "представление"
+  PRODUCTS ||..|| INVENTORY_VIEW : "VIEW"

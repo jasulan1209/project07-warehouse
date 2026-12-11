@@ -1,11 +1,23 @@
 from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta
+from decimal import Decimal
+import os
 from pathlib import Path
 import re
-import sqlite3
+
+import pymysql
+from pymysql.constants import ER
+from pymysql.cursors import DictCursor
 
 
 SCHEMA = Path(__file__).with_name('schema.sql')
+DEFAULTS = {  # Значения по умолчанию подходят для XAMPP / OpenServer
+    'host': '127.0.0.1',
+    'port': 3306,
+    'user': 'root',
+    'password': '',
+    'database': 'warehouse',
+}
 MAX_QUANTITY = 1_000_000
 
 
@@ -44,33 +56,110 @@ def report_period(start, end):
     return first, last
 
 
+def mysql_config(**overrides):
+    """Параметры подключения: значения по умолчанию ← переменные MYSQL_* ← аргументы."""
+    config = dict(DEFAULTS)
+    for key in config:
+        value = os.environ.get(f'MYSQL_{key.upper()}')
+        if value is not None:
+            config[key] = value
+    config.update({key: value for key, value in overrides.items() if value is not None})
+    config['port'] = int(config['port'])
+    if not re.fullmatch(r'[A-Za-z0-9_]{1,64}', config['database']):
+        raise ValueError('Имя базы данных: латинские буквы, цифры и подчёркивание.')
+    return config
+
+
+def plain(row):
+    """Переводит значения MySQL в типы, понятные JSON: Decimal → int, дата → строка ISO."""
+    result = {}
+    for key, value in row.items():
+        if isinstance(value, Decimal):
+            value = int(value)
+        elif isinstance(value, (datetime, date)):
+            value = value.isoformat()
+        result[key] = value
+    return result
+
+
+class Database:
+    """Тонкая обёртка над соединением PyMySQL: db.execute(sql, params) возвращает курсор."""
+
+    def __init__(self, connection):
+        self.connection = connection
+
+    def execute(self, sql, params=None):
+        cursor = self.connection.cursor()
+        cursor.execute(sql, params)
+        return cursor
+
+
 class Warehouse:
-    def __init__(self, path):
-        self.path = Path(path)
+    def __init__(self, config=None):
+        self.config = mysql_config(**(config or {}))
+
+    @property
+    def database(self):
+        return self.config['database']
+
+    def connect(self, with_database=True):
+        options = dict(self.config)
+        if not with_database:
+            options.pop('database')
+        return pymysql.connect(**options, charset='utf8mb4', cursorclass=DictCursor,
+                               autocommit=True, connect_timeout=5)
 
     @contextmanager
     def connection(self, write=False, snapshot=False):
-        db = sqlite3.connect(self.path, timeout=5)
-        db.row_factory = sqlite3.Row
+        """Одно соединение на запрос.
+
+        write=True — транзакция READ COMMITTED: после блокировки строки товара
+        (SELECT … FOR UPDATE) запрос видит операции, которые уже зафиксировали другие.
+        snapshot=True — согласованный снимок: все запросы отчёта видят одно состояние.
+        """
+        connection = self.connect()
+        db = Database(connection)
         try:
-            db.execute('PRAGMA foreign_keys = ON')
-            db.create_function('casefold', 1, str.casefold, deterministic=True)
-            if write or snapshot:
-                db.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
+            if write:
+                db.execute('SET TRANSACTION ISOLATION LEVEL READ COMMITTED')
+                connection.begin()
+            elif snapshot:
+                db.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
+                db.execute('START TRANSACTION WITH CONSISTENT SNAPSHOT')
             yield db
-            db.commit()
+            connection.commit()
         except BaseException:
-            db.rollback()
+            connection.rollback()
             raise
         finally:
-            db.close()
+            connection.close()
 
     def initialize(self, demo=False):
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        """Создаёт базу данных, таблицы и представление, если их ещё нет."""
+        server = self.connect(with_database=False)
+        try:
+            with server.cursor() as cursor:
+                cursor.execute(f'CREATE DATABASE IF NOT EXISTS `{self.database}` '
+                               'CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci')
+        finally:
+            server.close()
+        script = '\n'.join(line for line in SCHEMA.read_text(encoding='utf-8').splitlines()
+                           if not line.lstrip().startswith('--'))
         with self.connection() as db:
-            db.executescript(SCHEMA.read_text(encoding='utf-8'))
+            for statement in script.split(';'):
+                if statement.strip():
+                    db.execute(statement)
         if demo:
             self.seed_demo()
+
+    def drop(self):
+        """Удаляет базу данных целиком (используется в тестах)."""
+        server = self.connect(with_database=False)
+        try:
+            with server.cursor() as cursor:
+                cursor.execute(f'DROP DATABASE IF EXISTS `{self.database}`')
+        finally:
+            server.close()
 
     def seed_demo(self):
         now = datetime.now().replace(microsecond=0)
@@ -88,7 +177,7 @@ class Warehouse:
                 return
             for index, (sku, name, category, minimum, received, outflows) in enumerate(products):
                 product_id = db.execute(
-                    'INSERT INTO products(sku, name, category, minimum) VALUES (?, ?, ?, ?)',
+                    'INSERT INTO products(sku, name, category, minimum) VALUES (%s, %s, %s, %s)',
                     (sku, name, category, minimum),
                 ).lastrowid
                 arrival = max(6 - index % 3, max(days for days, _ in outflows) + 1)
@@ -100,8 +189,8 @@ class Warehouse:
                     scheduled = datetime.combine(now.date() - timedelta(days=days), time(9 + number, index * 7))
                     happened = min(scheduled, now)
                     db.execute(
-                        'INSERT INTO movements(product_id, kind, quantity, recorded_at, note, request_id) VALUES (?, ?, ?, ?, ?, ?)',
-                        (product_id, kind, quantity, happened.isoformat(), 'Демонстрационная операция', f'demo-{sku}-{number}'),
+                        'INSERT INTO movements(product_id, kind, quantity, recorded_at, note, request_id) VALUES (%s, %s, %s, %s, %s, %s)',
+                        (product_id, kind, quantity, happened, 'Демонстрационная операция', f'demo-{sku}-{number}'),
                     )
 
     def add_product(self, data):
@@ -112,12 +201,17 @@ class Warehouse:
         category = text_field(data, 'category', 'Категория', 60)
         minimum = int_field(data, 'minimum', 'Минимальный остаток', minimum=0)
         with self.connection(write=True) as db:
-            if db.execute('SELECT 1 FROM products WHERE sku = ?', (sku,)).fetchone():
+            if db.execute('SELECT 1 FROM products WHERE sku = %s', (sku,)).fetchone():
                 raise InputError('Товар с таким артикулом уже есть.', 409)
-            item_id = db.execute(
-                'INSERT INTO products(sku, name, category, minimum) VALUES (?, ?, ?, ?)',
-                (sku, name, category, minimum),
-            ).lastrowid
+            try:
+                item_id = db.execute(
+                    'INSERT INTO products(sku, name, category, minimum) VALUES (%s, %s, %s, %s)',
+                    (sku, name, category, minimum),
+                ).lastrowid
+            except pymysql.IntegrityError as exc:  # тот же артикул добавили одновременно
+                if exc.args[0] == ER.DUP_ENTRY:
+                    raise InputError('Товар с таким артикулом уже есть.', 409) from exc
+                raise
         return {'id': item_id}
 
     def add_movement(self, data):
@@ -132,28 +226,36 @@ class Warehouse:
             raise InputError('Некорректный идентификатор операции.')
 
         with self.connection(write=True) as db:
-            previous = db.execute('SELECT * FROM movements WHERE request_id = ?', (request_id,)).fetchone()
+            # Блокируем строку товара: два списания одного товара выполняются строго по очереди.
+            if db.execute('SELECT id FROM products WHERE id = %s FOR UPDATE', (product_id,)).fetchone() is None:
+                raise InputError('Товар не найден.', 404)
+            previous = db.execute('SELECT * FROM movements WHERE request_id = %s', (request_id,)).fetchone()
             if previous:
                 fields = ('product_id', 'kind', 'quantity', 'note')
                 if tuple(previous[field] for field in fields) != (product_id, kind, quantity, note):
                     raise InputError('Этот идентификатор уже использован для другой операции.', 409)
                 return {'id': previous['id'], 'replayed': True}
 
-            product = db.execute('SELECT stock FROM inventory WHERE id = ?', (product_id,)).fetchone()
-            if product is None:
-                raise InputError('Товар не найден.', 404)
-            stock = product['stock']
+            stock = db.execute('SELECT stock FROM inventory WHERE id = %s', (product_id,)).fetchone()['stock']
             if kind == 'out' and quantity > stock:
                 raise InputError(f'Недостаточно товара. Доступно {stock} шт.', 409)
-            movement_id = db.execute(
-                'INSERT INTO movements(product_id, kind, quantity, recorded_at, note, request_id) VALUES (?, ?, ?, ?, ?, ?)',
-                (product_id, kind, quantity, datetime.now().isoformat(timespec='seconds'), note, request_id),
-            ).lastrowid
+            try:
+                movement_id = db.execute(
+                    'INSERT INTO movements(product_id, kind, quantity, recorded_at, note, request_id) VALUES (%s, %s, %s, %s, %s, %s)',
+                    (product_id, kind, quantity, datetime.now().replace(microsecond=0), note, request_id),
+                ).lastrowid
+            except pymysql.IntegrityError as exc:  # тот же request_id пришёл для другого товара
+                if exc.args[0] == ER.DUP_ENTRY:
+                    raise InputError('Этот идентификатор уже использован для другой операции.', 409) from exc
+                raise
         return {'id': movement_id, 'replayed': False}
 
     def inventory(self, query='', status='all'):
         if status not in ('all', 'normal', 'low', 'empty'):
             raise InputError('Неизвестный фильтр остатков.')
+        # Поиск без учёта регистра: так работает сравнение utf8mb4_unicode_ci.
+        # Символы % и _ экранируются, чтобы искались буквально.
+        pattern = '%' + re.sub(r'([\\%_])', r'\\\1', query.strip()) + '%'
         with self.connection(snapshot=True) as db:
             summary = db.execute('''
                 SELECT COUNT(*) AS products, COALESCE(SUM(stock), 0) AS units,
@@ -164,11 +266,11 @@ class Warehouse:
             rows = db.execute('''
                 SELECT *, CASE WHEN stock = 0 THEN 'empty' WHEN stock <= minimum THEN 'low' ELSE 'normal' END AS status
                 FROM inventory
-                WHERE (instr(casefold(sku), ?) > 0 OR instr(casefold(name), ?) > 0 OR instr(casefold(category), ?) > 0)
+                WHERE sku LIKE %s OR name LIKE %s OR category LIKE %s
                 ORDER BY sku
-            ''', (query.strip().casefold(),) * 3)
-            products = [dict(row) for row in rows if status == 'all' or row['status'] == status]
-        return {'summary': dict(summary), 'products': products}
+            ''', (pattern,) * 3)
+            products = [plain(row) for row in rows if status == 'all' or row['status'] == status]
+        return {'summary': plain(summary), 'products': products}
 
     def movements(self, start, end, kind='all'):
         first, last = report_period(start, end)
@@ -178,33 +280,33 @@ class Warehouse:
             rows = db.execute('''
                 SELECT m.id, m.kind, m.quantity, m.recorded_at, m.note, p.sku, p.name
                 FROM movements m JOIN products p ON p.id = m.product_id
-                WHERE m.recorded_at BETWEEN ? AND ? AND (? = 'all' OR m.kind = ?)
+                WHERE m.recorded_at BETWEEN %s AND %s AND (%s = 'all' OR m.kind = %s)
                 ORDER BY m.recorded_at DESC, m.id DESC
-            ''', (f'{first}T00:00:00', f'{last}T23:59:59', kind, kind))
-            return [dict(row) for row in rows]
+            ''', (datetime.combine(first, time.min), datetime.combine(last, time(23, 59, 59)), kind, kind))
+            return [plain(row) for row in rows]
 
     def report(self, start, end):
         first, last = report_period(start, end)
-        opening = f'{first}T00:00:00'
-        closing = f'{last}T23:59:59'
+        opening = datetime.combine(first, time.min)
+        closing = datetime.combine(last, time(23, 59, 59))
         with self.connection(snapshot=True) as db:
             rows = db.execute('''
                 SELECT p.sku, p.name, p.category,
-                    SUM(CASE WHEN m.recorded_at < :opening THEN CASE m.kind WHEN 'in' THEN m.quantity ELSE -m.quantity END ELSE 0 END) AS opening,
-                    SUM(CASE WHEN m.recorded_at >= :opening AND m.kind = 'in' THEN m.quantity ELSE 0 END) AS received,
-                    SUM(CASE WHEN m.recorded_at >= :opening AND m.kind = 'out' THEN m.quantity ELSE 0 END) AS written_off
-                FROM products p LEFT JOIN movements m ON m.product_id = p.id AND m.recorded_at <= :closing
-                GROUP BY p.id ORDER BY p.sku
+                    SUM(CASE WHEN m.recorded_at < %(opening)s THEN CASE m.kind WHEN 'in' THEN m.quantity ELSE -m.quantity END ELSE 0 END) AS opening,
+                    SUM(CASE WHEN m.recorded_at >= %(opening)s AND m.kind = 'in' THEN m.quantity ELSE 0 END) AS received,
+                    SUM(CASE WHEN m.recorded_at >= %(opening)s AND m.kind = 'out' THEN m.quantity ELSE 0 END) AS written_off
+                FROM products p LEFT JOIN movements m ON m.product_id = p.id AND m.recorded_at <= %(closing)s
+                GROUP BY p.id, p.sku, p.name, p.category ORDER BY p.sku
             ''', {'opening': opening, 'closing': closing})
-            products = [dict(row) for row in rows]
+            products = [plain(row) for row in rows]
             daily_rows = db.execute('''
-                SELECT substr(recorded_at, 1, 10) AS day,
+                SELECT DATE(recorded_at) AS day,
                     SUM(CASE WHEN kind = 'in' THEN quantity ELSE 0 END) AS received,
                     SUM(CASE WHEN kind = 'out' THEN quantity ELSE 0 END) AS written_off,
                     COUNT(*) AS operations
-                FROM movements WHERE recorded_at BETWEEN ? AND ? GROUP BY day ORDER BY day
+                FROM movements WHERE recorded_at BETWEEN %s AND %s GROUP BY DATE(recorded_at) ORDER BY day
             ''', (opening, closing))
-            by_date = {row['day']: dict(row) for row in daily_rows}
+            by_date = {row['day']: row for row in map(plain, daily_rows)}
 
         for product in products:
             product['closing'] = product['opening'] + product['received'] - product['written_off']
