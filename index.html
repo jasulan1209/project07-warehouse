@@ -35,10 +35,15 @@
               <h1 id="page-title">Обзор склада</h1>
               <p id="page-description">Текущие остатки и движение за последние 7 дней.</p>
             </div>
-            <button id="db-status" class="connection" type="button" title="Обновить данные">
-              <span class="connection-icon" data-icon="database"></span>
-              <span class="connection-text"><b id="db-name">MySQL</b><small id="db-state">подключение…</small></span>
-            </button>
+            <div class="connection-group">
+              <button id="db-status" class="connection" type="button" title="Обновить данные">
+                <span class="connection-icon" data-icon="database"></span>
+                <span class="connection-text"><b id="db-name">MySQL</b><small id="db-state">подключение…</small></span>
+              </button>
+              <a id="admin-link" class="connection-link" target="_blank" rel="noopener" hidden aria-label="Открыть phpMyAdmin" title="Открыть базу в phpMyAdmin (новая вкладка)">
+                <span data-icon="table"></span><span class="connection-link-text">phpMyAdmin</span><span data-icon="external"></span>
+              </a>
+            </div>
           </div>
           <div class="toolbar">
             <form id="ask" class="ask" role="search">
@@ -58,7 +63,8 @@
           <div class="stats" id="overview-stats"></div>
           <div class="dashboard-grid">
             <article class="panel chart-panel">
-              <div class="panel-header"><div><h2><span data-icon="chart"></span>Движение за 7 дней</h2><p id="chart-summary"></p></div><a class="text-link" href="#reports">К отчётам<span data-icon="right"></span></a></div>
+              <div class="panel-header"><div><h2><span data-icon="chart"></span><span id="chart-title">Движение за 7 дней</span></h2><p id="chart-summary"></p></div>
+                <div class="segmented" id="overview-period" role="group" aria-label="Период на обзоре"><button type="button" data-days="7" aria-pressed="true">7 дней</button><button type="button" data-days="30" aria-pressed="false">30 дней</button><button type="button" data-days="90" aria-pressed="false">90 дней</button></div></div>
               <div id="overview-chart"></div>
             </article>
             <article class="panel low-panel">
@@ -76,7 +82,7 @@
           <article class="panel table-panel">
             <div class="panel-header filter-bar">
               <label class="search"><span data-icon="search"></span><input id="search" type="search" maxlength="100" aria-label="Поиск товаров" placeholder="Название, артикул или категория"></label>
-              <label class="inline-label">Остаток <select id="stock-filter"><option value="all">Все</option><option value="normal">В норме</option><option value="low">Низкий</option><option value="empty">Нет в наличии</option></select></label>
+              <label class="inline-label">Остаток <select id="stock-filter"><option value="all">Все</option><option value="normal">В норме</option><option value="low">Низкий остаток</option><option value="empty">Нет в наличии</option></select></label>
               <button class="button primary add-product" type="button"><span data-icon="plus"></span>Добавить товар</button>
             </div>
             <div id="inventory-table" class="table-scroll"></div>
@@ -87,8 +93,8 @@
           <article class="panel table-panel">
             <form id="movement-filter" class="panel-header filter-bar">
               <label class="search"><span data-icon="search"></span><input name="q" type="search" maxlength="100" aria-label="Поиск по товару" placeholder="Товар или артикул"></label>
-              <label class="inline-label">С <input required name="start" type="date"></label>
-              <label class="inline-label">По <input required name="end" type="date"></label>
+              <label class="inline-label">С <input required name="start" data-date data-label="Дата начала"></label>
+              <label class="inline-label">По <input required name="end" data-date data-label="Дата окончания"></label>
               <label class="inline-label">Тип <select name="kind"><option value="all">Все</option><option value="in">Поступление</option><option value="out">Списание</option></select></label>
               <button class="button secondary">Показать</button>
             </form>
@@ -98,8 +104,8 @@
 
         <section id="reports" aria-labelledby="page-title" hidden>
           <form id="report-filter" class="panel filter-bar">
-            <label class="inline-label">С <input required name="start" type="date"></label>
-            <label class="inline-label">По <input required name="end" type="date"></label>
+            <label class="inline-label">С <input required name="start" data-date data-label="Дата начала"></label>
+            <label class="inline-label">По <input required name="end" data-date data-label="Дата окончания"></label>
             <button class="button primary">Сформировать</button>
             <a class="button secondary" id="export" hidden download><span data-icon="download"></span>Скачать CSV</a>
           </form>
@@ -123,9 +129,8 @@
       <label>Артикул <input name="sku" required maxlength="32" placeholder="Например, WH-901" autocomplete="off" spellcheck="false" autofocus aria-describedby="sku-status"></label>
       <p id="sku-status" class="field-status" aria-live="polite"></p>
       <label>Название <input name="name" required maxlength="100" placeholder="Например, Коробка XL"></label>
-      <label>Категория <input name="category" required maxlength="60" placeholder="Например, Упаковка" list="categories"></label>
-      <datalist id="categories"></datalist>
-      <label>Минимальный остаток, шт. <input name="minimum" type="number" required min="0" max="1000000" step="1" value="0"></label>
+      <label>Категория <input name="category" required maxlength="60" placeholder="Например, Упаковка" autocomplete="off" data-suggest="categories"></label>
+      <label>Минимальный остаток, шт. <input name="minimum" type="number" inputmode="numeric" required min="0" max="1000000" step="1" value="0"></label>
       <p class="hint">Если остаток опустится до этого числа или ниже, товар попадёт в «Требуют внимания».</p>
       <p class="form-error" role="alert" hidden></p>
       <div class="dialog-actions"><button type="button" class="button secondary cancel">Отмена</button><button class="button primary" id="product-submit">Добавить</button></div>
@@ -134,9 +139,9 @@
   <dialog id="movement-dialog" aria-labelledby="movement-title">
     <form id="movement-form" class="entry-form">
       <div class="dialog-header"><h2 id="movement-title"><span data-icon="in"></span><span id="movement-kind">Поступление</span></h2><button type="button" class="icon-button cancel" aria-label="Закрыть" data-icon="close"></button></div>
-      <label>Товар <select name="product_id" required autofocus></select></label>
+      <label>Товар <select name="product_id" required data-search data-label="Товар"></select></label>
       <p id="movement-stock" class="stock-hint"></p>
-      <label>Количество, шт. <input name="quantity" type="number" required min="1" max="1000000" step="1" placeholder="0"></label>
+      <label>Количество, шт. <input name="quantity" type="number" inputmode="numeric" required min="1" max="1000000" step="1" placeholder="0" data-label="Количество"></label>
       <label>Комментарий <textarea name="note" maxlength="240" rows="3" placeholder="Например, поставка по накладной"></textarea></label>
       <p class="form-error" role="alert" hidden></p>
       <div class="dialog-actions"><button type="button" class="button secondary cancel">Отмена</button><button class="button primary">Провести</button></div>

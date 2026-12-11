@@ -71,6 +71,7 @@ class WarehouseTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(body['server'], ('MySQL', 'MariaDB'))
         self.assertEqual(body['database'], self.warehouse.database)
+        self.assertIn('admin_url', body)
 
     def test_create_search_and_duplicate_sku(self):
         self.assertEqual(self.create()[0], 201)

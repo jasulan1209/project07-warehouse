@@ -37,6 +37,13 @@ const iconPaths = {
   list: 'M4 6h16M4 12h16M4 18h16M9.5 6v12',
   close: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
   edit: 'M4 20l4.4-1 10.4-10.4a2.1 2.1 0 0 0-3-3L5.4 16 4 20zM14.3 7.1l2.6 2.6',
+  table: 'M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5zM4 9.5h16M4 14.5h16M10 9.5V20',
+  external: 'M14 4.5h5.5V10M19.5 4.5 11 13M17.5 14v3.5a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2H10',
+  chevron: 'M7 10l5 5 5-5',
+  prev: 'M14.5 6.5 9 12l5.5 5.5',
+  next: 'M9.5 6.5 15 12l-5.5 5.5',
+  check: 'M5.5 12.5l4.2 4.2 8.8-9.2',
+  ok: 'M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0zM8.4 12.3l2.5 2.5 4.8-5',
   database: 'M4.5 6.5c0-1.7 3.4-3 7.5-3s7.5 1.3 7.5 3-3.4 3-7.5 3-7.5-1.3-7.5-3zM4.5 6.5v11c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-11M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3',
 };
 
@@ -58,7 +65,9 @@ const labels = {
 };
 const statuses = {normal: 'В норме', low: 'Низкий остаток', empty: 'Нет в наличии'};
 const kinds = {in: 'Поступление', out: 'Списание'};
-const current = { view: '', version: 0, movement: null, products: new Map(), editing: null, server: '', online: false, contact: null };
+const current = { view: '', version: 0, movement: null, products: new Map(), editing: null, server: '', online: false, contact: null, categories: [], days: 7 };
+const periodKey = 'warehouse-overview-days';
+try { current.days = [7, 30, 90].includes(Number(localStorage.getItem(periodKey))) ? Number(localStorage.getItem(periodKey)) : 7; } catch { /* storage may be disabled */ }
 
 function keyDate(date) {
   const part = (number) => String(number).padStart(2, '0');
@@ -70,8 +79,8 @@ function setDefaultPeriods() {
   const first = new Date(today);
   first.setDate(today.getDate() - 6);
   for (const form of selectAll('#movement-filter, #report-filter')) {
-    form.elements.start.value = keyDate(first);
-    form.elements.end.value = keyDate(today);
+    form.elements.start.value = displayDate(keyDate(first));
+    form.elements.end.value = displayDate(keyDate(today));
   }
   const clock = select('#today');
   clock.dateTime = keyDate(today);
@@ -113,9 +122,12 @@ function showConnection() {
 
 async function loadStatus() {
   try {
-    const {server, version, database} = await api('/api/status');
+    const {server, version, database, admin_url: adminUrl} = await api('/api/status');
     current.server = `${server} ${version}, база «${database}»`;
     select('#db-name').textContent = `${server} · ${database}`;
+    const admin = select('#admin-link');
+    admin.hidden = !adminUrl;
+    if (adminUrl) admin.href = adminUrl;
   } catch { /* «нет связи» уже показано в панели */ }
 }
 
@@ -165,10 +177,6 @@ function metricCards(target, metrics) {
   target.innerHTML = metrics.map(([name, value, mark, tone]) => `
     <article class="stat ${tone && value ? tone : ''}"><div class="stat-title">${icon(mark)}${name}</div>
     <strong>${formatNumber(value)}</strong></article>`).join('');
-}
-
-function badge(label, tone) {
-  return `<span class="badge ${tone}">${label}</span>`;
 }
 
 const numberColumn = (html) => ({html, className: 'numeric'});
@@ -236,8 +244,7 @@ function renderMovements(target, items, withNote) {
 }
 
 function renderCategories(products) {
-  const names = [...new Set(products.map((item) => item.category))].sort((a, b) => a.localeCompare(b, 'ru'));
-  select('#categories').innerHTML = names.map((name) => `<option value="${escapeHtml(name)}"></option>`).join('');
+  current.categories = [...new Set(products.map((item) => item.category))].sort((a, b) => a.localeCompare(b, 'ru'));
 }
 
 function renderOverview(inventory, report, movements) {
@@ -248,6 +255,7 @@ function renderOverview(inventory, report, movements) {
     ['Низкий остаток', summary.low, 'alert', 'warn'],
     ['Нет в наличии', summary.empty, 'empty', 'danger'],
   ]);
+  select('#chart-title').textContent = `Движение за ${current.days} дней`;
   select('#chart-summary').innerHTML = `${shortDate(report.start)} — ${shortDate(report.end)} · <b class="tone-in">+${formatNumber(report.summary.received)}</b> / <b class="tone-out">−${formatNumber(report.summary.written_off)}</b> шт.`;
   renderChart(select('#overview-chart'), report.days);
   renderCategories(products);
@@ -272,12 +280,23 @@ function renderOverview(inventory, report, movements) {
   renderMovements(select('#recent'), movements.slice(0, 5), false);
 }
 
+// Шкала запаса: середина шкалы — минимальный остаток, полная шкала — два минимума и больше.
+function stockGauge(item) {
+  const fill = item.minimum ? Math.min(100, (50 * item.stock) / item.minimum) : (item.stock ? 100 : 0);
+  return `<div class="gauge ${item.status}" role="img" aria-label="Остаток ${formatNumber(item.stock)} шт., минимум ${formatNumber(item.minimum)} шт.">
+    <div class="gauge-top"><strong>${formatNumber(item.stock)}</strong><small>мин. ${formatNumber(item.minimum)}</small></div>
+    <span class="gauge-track" aria-hidden="true"><i style="width:${fill}%"></i>${item.minimum ? '<b></b>' : ''}</span></div>`;
+}
+
+const stateIcons = {normal: 'ok', low: 'alert', empty: 'empty'};
+const stateTag = (status) => `<span class="state ${status}">${icon(stateIcons[status])}${statuses[status]}</span>`;
+
 function renderInventory({products, summary}) {
   current.products = new Map(products.map((item) => [item.id, item]));
   renderCategories(products);
-  table(select('#inventory-table'), ['Артикул', 'Товар', 'Категория', numberColumn('Остаток, шт.'), numberColumn('Минимум, шт.'), 'Статус', 'Операции'], 
-    products.map((item) => [skuCell(item.sku), `<strong>${escapeHtml(item.name)}</strong>`, escapeHtml(item.category),
-      numberCell(item.stock), numberCell(item.minimum), badge(statuses[item.status], item.status),
+  table(select('#inventory-table'), ['Артикул', 'Товар', 'Остаток, шт.', 'Состояние', 'Операции'],
+    products.map((item) => [skuCell(item.sku), `<strong>${escapeHtml(item.name)}</strong><small class="category">${escapeHtml(item.category)}</small>`,
+      {html: stockGauge(item), className: 'gauge-cell'}, stateTag(item.status),
       `<div class="row-actions"><button class="row-action" data-movement="in" data-product="${item.id}" aria-label="Принять: ${escapeHtml(item.name)}">${icon("in")}Принять</button><button class="row-action" data-movement="out" data-product="${item.id}" aria-label="Списать: ${escapeHtml(item.name)}" ${item.stock ? '' : 'disabled'}>${icon("out")}Списать</button><button class="row-action icon-only" data-edit="${item.id}" aria-label="Изменить: ${escapeHtml(item.name)}" title="Изменить карточку товара">${icon("edit")}</button></div>`]),
     summary.products ? 'По заданным условиям товары не найдены.' : 'Каталог пуст. Добавьте первый товар.');
 }
@@ -303,17 +322,20 @@ async function refresh() {
   const visible = () => version === current.version;
   try {
     if (current.view === 'overview') {
-      const results = await Promise.all(['/api/inventory', '/api/report', '/api/movements'].map((path) => api(path)));
+      const first = new Date();
+      first.setDate(first.getDate() - current.days + 1);
+      const period = {start: keyDate(first), end: keyDate(new Date())};
+      const results = await Promise.all(['/api/inventory', query('/api/report', period), query('/api/movements', period)].map((path) => api(path)));
       if (visible()) renderOverview(...results);
     } else if (current.view === 'inventory') {
       const data = await api(query('/api/inventory', {q: select('#search').value, status: select('#stock-filter').value}));
       if (visible()) renderInventory(data);
     } else if (current.view === 'movements') {
-      const data = await api(query('/api/movements', new FormData(select('#movement-filter'))));
+      const data = await api(query('/api/movements', formParams(select('#movement-filter'))));
       if (visible()) renderMovements(select('#movement-table'), data, true);
     } else {
-      select('#export').hidden = true;
-      const data = await api(query('/api/report', new FormData(select('#report-filter'))));
+      // кнопку CSV не прячем на время обновления: она ведёт на уже показанный отчёт
+      const data = await api(query('/api/report', formParams(select('#report-filter'))));
       if (visible()) renderReport(data);
     }
   } catch (error) {
@@ -327,7 +349,8 @@ function navigate() {
   const [label, title, description] = labels[current.view];
   document.title = label + ' — Складской учёт';
   select('#page-title').textContent = title;
-  select('#page-description').textContent = description;
+  select('#page-description').textContent = current.view === 'overview'
+    ? `Текущие остатки и движение за последние ${current.days} дней.` : description;
   for (const [id] of Object.entries(labels)) select(`#${id}`).hidden = id !== current.view;
   for (const link of selectAll('[data-view]')) {
     if (link.dataset.view === current.view) link.setAttribute('aria-current', 'page');
@@ -353,6 +376,521 @@ function suggestSku(products) {
   return prefix + String(next).padStart(width, '0');
 }
 
+// ---------- Свои элементы управления вместо стандартных браузерных ----------
+// Всплывающие слои (календарь, списки) показываются через Popover API — так они
+// оказываются поверх диалогов и не обрезаются краями панелей.
+const supportsPopover = Object.hasOwn(HTMLElement.prototype, 'popover');
+const openLayers = new Set();
+
+function makeLayer(className) {
+  const layer = document.createElement('div');
+  layer.className = `layer ${className}`;
+  if (supportsPopover) layer.popover = 'manual'; else layer.hidden = true;
+  return layer;
+}
+
+function placeLayer(layer, anchor, matchWidth = true) {
+  const rect = anchor.getBoundingClientRect();
+  if (matchWidth) layer.style.minWidth = `${rect.width}px`;
+  const {offsetHeight: height, offsetWidth: width} = layer;
+  const fitsBelow = innerHeight - rect.bottom - 10 >= height || rect.top < height + 10;
+  layer.style.top = `${Math.max(8, fitsBelow ? rect.bottom + 6 : rect.top - height - 6)}px`;
+  layer.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - width - 8))}px`;
+}
+
+function showLayer(layer, anchor, matchWidth) {
+  if (supportsPopover) { if (!layer.matches(':popover-open')) layer.showPopover(); } else layer.hidden = false;
+  openLayers.add(layer);
+  placeLayer(layer, anchor, matchWidth);
+}
+
+function hideLayer(layer) {
+  if (!openLayers.has(layer)) return;
+  openLayers.delete(layer);
+  if (supportsPopover) { if (layer.matches(':popover-open')) layer.hidePopover(); } else layer.hidden = true;
+  layer.dispatchEvent(new Event('layerclose'));
+}
+
+function bindLayers() {
+  document.addEventListener('pointerdown', (event) => {
+    for (const layer of openLayers) {
+      if (!layer.contains(event.target) && !layer.owner?.contains(event.target)) hideLayer(layer);
+    }
+  });
+  const closeAll = (event) => {
+    for (const layer of openLayers) if (!layer.contains(event.target)) hideLayer(layer);
+  };
+  addEventListener('scroll', closeAll, true);
+  addEventListener('resize', closeAll);
+}
+
+// ---------- Дата: вводится цифрами (05122026 → 05.12.2026) или выбирается в календаре ----------
+const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+const displayDate = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
+const fromKey = (iso) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+
+function parseDisplay(text) {
+  const match = String(text).trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/);
+  if (!match) return '';
+  const [day, month] = [Number(match[1]), Number(match[2])];
+  const year = Number(match[3].length === 2 ? `20${match[3]}` : match[3]);
+  const date = new Date(year, month - 1, day);
+  if (year < 2000 || year > 2100 || date.getMonth() !== month - 1 || date.getDate() !== day) return '';
+  return keyDate(date);
+}
+
+// Оставляем только цифры и сами ставим точки; «5.» превращается в «05.»
+function maskDate(raw) {
+  const parts = raw.split(/\D+/);
+  let digits = '';
+  parts.forEach((part, index) => {
+    const closed = index < parts.length - 1 && part.length === 1 && digits.length < 4;
+    digits += closed ? `0${part}` : part;
+  });
+  digits = digits.slice(0, 8);
+  return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('.');
+}
+
+function formParams(form) {
+  const data = new FormData(form);
+  for (const input of selectAll('[data-date]', form)) data.set(input.name, parseDisplay(input.value));
+  return data;
+}
+
+const calendar = { layer: null, input: null, view: null, focus: null };
+
+function checkDate(input, strict) {
+  const value = input.value.trim();
+  const valid = !value || Boolean(parseDisplay(value));
+  const complete = value.length >= 8;
+  input.setCustomValidity(valid ? '' : 'Введите дату в формате ДД.ММ.ГГГГ, например 05.12.2026.');
+  if (!valid && (strict || complete)) input.setAttribute('aria-invalid', 'true');
+  else if (valid) input.removeAttribute('aria-invalid');
+}
+
+function enhanceDate(input) {
+  Object.assign(input, {autocomplete: 'off', placeholder: 'ДД.ММ.ГГГГ', maxLength: 10, inputMode: 'numeric', spellcheck: false});
+  const wrap = document.createElement('span');
+  wrap.className = 'date-field';
+  input.before(wrap);
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'date-toggle';
+  toggle.setAttribute('aria-label', `Календарь: ${input.dataset.label || 'дата'}`);
+  toggle.setAttribute('aria-haspopup', 'dialog');
+  toggle.innerHTML = icon('calendar');
+  wrap.append(input, toggle);
+
+  input.addEventListener('input', () => {
+    const caretDigits = maskDate(input.value.slice(0, input.selectionStart)).replace(/\D/g, '').length;
+    const masked = maskDate(input.value);
+    if (masked !== input.value) {
+      input.value = masked;
+      let position = 0;
+      for (let seen = 0; position < masked.length && seen < caretDigits; position += 1) if (/\d/.test(masked[position])) seen += 1;
+      input.setSelectionRange(position, position);
+    }
+    checkDate(input, false);
+  });
+  input.addEventListener('blur', () => {
+    const short = input.value.match(/^(\d{2})\.(\d{2})\.(\d{2})$/);
+    if (short) input.value = `${short[1]}.${short[2]}.20${short[3]}`;
+    checkDate(input, true);
+  });
+  input.addEventListener('keydown', (event) => {
+    const iso = parseDisplay(input.value);
+    if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && !event.altKey && iso) {
+      event.preventDefault();
+      const date = fromKey(iso);
+      date.setDate(date.getDate() + (event.key === 'ArrowUp' ? 1 : -1));
+      setDateValue(input, keyDate(date));
+    } else if (event.key === 'ArrowDown' && event.altKey) {
+      event.preventDefault();
+      openCalendar(input);
+    }
+  });
+  toggle.addEventListener('click', () => {
+    if (calendar.input === input && openLayers.has(calendar.layer)) hideLayer(calendar.layer);
+    else openCalendar(input);
+  });
+}
+
+function setDateValue(input, iso) {
+  input.value = displayDate(iso);
+  checkDate(input, true);
+  input.dispatchEvent(new Event('input', {bubbles: true}));
+  input.dispatchEvent(new Event('change', {bubbles: true}));
+}
+
+function openCalendar(input) {
+  if (!calendar.layer) {
+    calendar.layer = makeLayer('calendar');
+    calendar.layer.setAttribute('role', 'dialog');
+    calendar.layer.setAttribute('aria-label', 'Выбор даты');
+    document.body.append(calendar.layer);
+    calendar.layer.addEventListener('click', onCalendarClick);
+    calendar.layer.addEventListener('keydown', onCalendarKey);
+  }
+  calendar.input = input;
+  calendar.layer.owner = input.parentElement;
+  const iso = parseDisplay(input.value) || keyDate(new Date());
+  calendar.focus = iso;
+  calendar.view = fromKey(iso);
+  calendar.view.setDate(1);
+  renderCalendar();
+  showLayer(calendar.layer, input.parentElement, false);
+  select('[tabindex="0"]', calendar.layer)?.focus();
+}
+
+function renderCalendar() {
+  const {input, view} = calendar;
+  const form = input.form;
+  const pair = form?.elements[input.name === 'start' ? 'end' : 'start'];
+  const chosen = parseDisplay(input.value);
+  const other = pair ? parseDisplay(pair.value) : '';
+  const [from, to] = input.name === 'start' ? [chosen, other] : [other, chosen];
+  const today = keyDate(new Date());
+  const first = new Date(view);
+  first.setDate(1 - ((first.getDay() + 6) % 7));
+  const cells = [];
+  for (let index = 0; index < 42; index += 1) {
+    const date = new Date(first);
+    date.setDate(first.getDate() + index);
+    const key = keyDate(date);
+    const classes = ['cal-day'];
+    if (date.getMonth() !== view.getMonth()) classes.push('outside');
+    if (key === today) classes.push('today');
+    if (from && to && key > from && key < to) classes.push('in-range');
+    if (key === from && to) classes.push('range-start');
+    if (key === to && from) classes.push('range-end');
+    if (key === chosen) classes.push('selected');
+    const label = `${date.getDate()} ${date.toLocaleDateString('ru-RU', {month: 'long'})} ${date.getFullYear()}`;
+    cells.push(`<button type="button" class="${classes.join(' ')}" data-day="${key}" tabindex="${key === calendar.focus ? 0 : -1}" aria-label="${label}"${key === chosen ? ' aria-pressed="true"' : ''}>${date.getDate()}</button>`);
+  }
+  calendar.layer.innerHTML = `
+    <div class="cal-head">
+      <button type="button" class="cal-nav" data-step="-1" aria-label="Предыдущий месяц">${icon('prev')}</button>
+      <strong aria-live="polite">${monthNames[view.getMonth()]} ${view.getFullYear()}</strong>
+      <button type="button" class="cal-nav" data-step="1" aria-label="Следующий месяц">${icon('next')}</button>
+    </div>
+    <div class="cal-week" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+    <div class="cal-grid">${cells.join('')}</div>
+    <div class="cal-foot"><button type="button" class="cal-today" data-day="${today}">Сегодня</button><span>или введите цифрами: 05122026</span></div>`;
+}
+
+function moveCalendar(iso) {
+  calendar.focus = iso;
+  const date = fromKey(iso);
+  if (date.getMonth() !== calendar.view.getMonth() || date.getFullYear() !== calendar.view.getFullYear()) {
+    calendar.view = new Date(date.getFullYear(), date.getMonth(), 1);
+  }
+  renderCalendar();
+  select('[tabindex="0"]', calendar.layer)?.focus();
+}
+
+function onCalendarClick(event) {
+  const step = event.target.closest('[data-step]');
+  if (step) {
+    calendar.view.setMonth(calendar.view.getMonth() + Number(step.dataset.step));
+    const focus = fromKey(calendar.focus);
+    focus.setMonth(calendar.view.getMonth(), Math.min(focus.getDate(), 28));
+    focus.setFullYear(calendar.view.getFullYear());
+    calendar.focus = keyDate(focus);
+    renderCalendar();
+    select(`[data-step="${step.dataset.step}"]`, calendar.layer).focus();
+    return;
+  }
+  const day = event.target.closest('[data-day]');
+  if (day) {
+    const {input} = calendar;
+    setDateValue(input, day.dataset.day);
+    hideLayer(calendar.layer);
+    input.focus();
+  }
+}
+
+function onCalendarKey(event) {
+  const shifts = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7};
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    hideLayer(calendar.layer);
+    calendar.input.focus();
+  } else if (event.target.matches('.cal-day') && (Object.hasOwn(shifts, event.key) || event.key === 'PageUp' || event.key === 'PageDown')) {
+    event.preventDefault();
+    const date = fromKey(calendar.focus);
+    if (Object.hasOwn(shifts, event.key)) date.setDate(date.getDate() + shifts[event.key]);
+    else date.setMonth(date.getMonth() + (event.key === 'PageUp' ? -1 : 1));
+    moveCalendar(keyDate(date));
+  } else if (event.key === 'Tab') {
+    // фокус остаётся внутри календаря, пока он открыт
+    const items = selectAll('button[tabindex="0"], .cal-nav, .cal-today', calendar.layer);
+    const index = items.indexOf(document.activeElement);
+    event.preventDefault();
+    items[(index + (event.shiftKey ? -1 : 1) + items.length) % items.length].focus();
+  }
+}
+
+// ---------- Выпадающий список: кнопка + свой список вместо системного ----------
+let layerId = 0;
+
+function enhanceSelect(native) {
+  const searchable = native.hasAttribute('data-search');
+  const wrap = document.createElement('span');
+  wrap.className = 'select';
+  native.before(wrap);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'select-button';
+  button.setAttribute('aria-haspopup', 'listbox');
+  button.setAttribute('aria-expanded', 'false');
+  const menu = makeLayer('menu');
+  const listId = `list-${layerId += 1}`;
+  menu.innerHTML = `${searchable ? `<div class="menu-search">${icon('search')}<input type="text" autocomplete="off" spellcheck="false" placeholder="Поиск по артикулу или названию" aria-label="Поиск в списке" aria-controls="${listId}"></div>` : ''}<div class="menu-list" role="listbox" id="${listId}" tabindex="-1"></div>`;
+  menu.owner = wrap;
+  wrap.append(button, native, menu);
+  native.classList.add('native-select');
+  native.tabIndex = -1;
+  native.setAttribute('aria-hidden', 'true');
+  const list = select('.menu-list', menu);
+  const search = select('.menu-search input', menu);
+  let active = -1;
+  let typed = '';
+  let typedTimer;
+
+  const optionHtml = (option) => {
+    const {prefix, hint} = option.dataset;
+    const label = escapeHtml(option.dataset.label || option.textContent);
+    return `${prefix ? `<span class="opt-prefix">${escapeHtml(prefix)}</span>` : ''}<span class="opt-label">${label}</span>${hint ? `<span class="opt-hint">${escapeHtml(hint)}</span>` : ''}`;
+  };
+  const choices = () => [...native.options].filter((option) => option.value !== '' && !option.disabled);
+  const items = () => selectAll('[role="option"]', list);
+
+  function sync() {
+    const option = native.selectedOptions[0];
+    const empty = !option || option.value === '';
+    button.innerHTML = `<span class="select-value${empty ? ' placeholder' : ''}">${option ? optionHtml(option) : ''}</span>${icon('chevron')}`;
+    button.disabled = native.disabled;
+    if (native.validity.valid) button.removeAttribute('aria-invalid');
+  }
+
+  function render() {
+    const needle = (search?.value || '').trim().toLowerCase();
+    const shown = choices().filter((option) => !needle || option.textContent.toLowerCase().includes(needle));
+    list.innerHTML = shown.length ? shown.map((option, index) => `<div role="option" id="${listId}-${index}" class="menu-option" data-value="${escapeHtml(option.value)}" aria-selected="${option.selected}">${optionHtml(option)}${icon('check')}</div>`).join('')
+      : '<p class="menu-empty">Ничего не найдено</p>';
+    const selectedIndex = items().findIndex((item) => item.getAttribute('aria-selected') === 'true');
+    highlight(selectedIndex >= 0 && !needle ? selectedIndex : 0);
+  }
+
+  function highlight(index) {
+    const all = items();
+    if (!all.length) { active = -1; list.removeAttribute('aria-activedescendant'); return; }
+    active = (index + all.length) % all.length;
+    all.forEach((item, position) => item.classList.toggle('active', position === active));
+    list.setAttribute('aria-activedescendant', all[active].id);
+    search?.setAttribute('aria-activedescendant', all[active].id);
+    all[active].scrollIntoView({block: 'nearest'});
+  }
+
+  function open() {
+    if (native.disabled) return;
+    if (search) search.value = '';
+    render();
+    showLayer(menu, button);
+    button.setAttribute('aria-expanded', 'true');
+    (search || list).focus({preventScroll: true});
+  }
+
+  function close(refocus = true) {
+    hideLayer(menu);
+    if (refocus) button.focus();
+  }
+
+  function choose(value) {
+    if (native.value !== value) {
+      native.value = value;
+      native.dispatchEvent(new Event('change', {bubbles: true}));
+    }
+    sync();
+    close();
+  }
+
+  menu.addEventListener('layerclose', () => button.setAttribute('aria-expanded', 'false'));
+  button.addEventListener('click', () => (openLayers.has(menu) ? close() : open()));
+  button.addEventListener('keydown', (event) => {
+    if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
+      event.preventDefault();
+      open();
+    }
+  });
+  list.addEventListener('click', (event) => {
+    event.preventDefault(); // не даём <label> переслать щелчок на кнопку
+    const item = event.target.closest('[role="option"]');
+    if (item) choose(item.dataset.value);
+  });
+  list.addEventListener('pointermove', (event) => {
+    const item = event.target.closest('[role="option"]');
+    if (item) highlight(items().indexOf(item));
+  });
+  menu.addEventListener('click', (event) => { if (event.target.closest('.menu-search')) event.preventDefault(); });
+  search?.addEventListener('input', render);
+  menu.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      highlight(active + (event.key === 'ArrowDown' ? 1 : -1));
+    } else if (event.key === 'Home' || event.key === 'End') {
+      if (event.target === search) return;
+      event.preventDefault();
+      highlight(event.key === 'Home' ? 0 : items().length - 1);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const item = items()[active];
+      if (item) choose(item.dataset.value);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    } else if (event.key === 'Tab') {
+      close(false);
+    } else if (!search && event.key.length === 1 && !event.ctrlKey && !event.metaKey) {
+      clearTimeout(typedTimer);
+      typed += event.key.toLowerCase();
+      typedTimer = setTimeout(() => { typed = ''; }, 600);
+      const index = items().findIndex((item) => item.textContent.toLowerCase().startsWith(typed));
+      if (index >= 0) highlight(index);
+    }
+  });
+  new MutationObserver(sync).observe(native, {childList: true, subtree: true});
+  native.addEventListener('change', sync);
+  native.form?.addEventListener('reset', () => setTimeout(sync));
+  native.syncCustom = sync;
+  native.customButton = button;
+  sync();
+}
+
+// ---------- Подсказки при вводе (категории товара) ----------
+function enhanceSuggest(input, source) {
+  const menu = makeLayer('menu suggest');
+  const listId = `list-${layerId += 1}`;
+  menu.innerHTML = `<div class="menu-list" role="listbox" id="${listId}"></div>`;
+  input.after(menu);
+  menu.owner = input;
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-controls', listId);
+  input.setAttribute('aria-expanded', 'false');
+  const list = select('.menu-list', menu);
+  let active = -1;
+  const items = () => selectAll('[role="option"]', list);
+
+  function highlight(index) {
+    const all = items();
+    active = all.length ? (index + all.length) % all.length : -1;
+    all.forEach((item, position) => item.classList.toggle('active', position === active));
+    if (active >= 0) input.setAttribute('aria-activedescendant', all[active].id); else input.removeAttribute('aria-activedescendant');
+  }
+
+  function update() {
+    const needle = input.value.trim().toLowerCase();
+    const found = source().filter((name) => name.toLowerCase().includes(needle) && name.toLowerCase() !== needle).slice(0, 8);
+    if (!found.length) { hideLayer(menu); return; }
+    list.innerHTML = found.map((name, index) => `<div role="option" id="${listId}-${index}" class="menu-option" data-value="${escapeHtml(name)}">${escapeHtml(name)}</div>`).join('');
+    active = -1;
+    showLayer(menu, input);
+    input.setAttribute('aria-expanded', 'true');
+  }
+
+  function pick(value) {
+    input.value = value;
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+    hideLayer(menu);
+  }
+
+  menu.addEventListener('layerclose', () => { input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); });
+  input.addEventListener('focus', update);
+  input.addEventListener('input', (event) => { if (event.isTrusted) update(); });
+  input.addEventListener('blur', () => setTimeout(() => hideLayer(menu), 120));
+  input.addEventListener('keydown', (event) => {
+    if (!openLayers.has(menu)) {
+      if (event.key === 'ArrowDown') { event.preventDefault(); update(); }
+      return;
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      highlight(active + (event.key === 'ArrowDown' ? 1 : -1));
+    } else if (event.key === 'Enter' && active >= 0) {
+      event.preventDefault();
+      pick(items()[active].dataset.value);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      hideLayer(menu);
+    }
+  });
+  list.addEventListener('pointerdown', (event) => event.preventDefault());
+  list.addEventListener('click', (event) => {
+    event.preventDefault();
+    const item = event.target.closest('[role="option"]');
+    if (item) pick(item.dataset.value);
+  });
+}
+
+// ---------- Свои сообщения об ошибках вместо всплывающих подсказок браузера ----------
+function fieldName(field) {
+  if (field.dataset.label) return field.dataset.label;
+  const label = field.closest('label');
+  const text = label ? [...label.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join(' ') : '';
+  return text.trim().replace(/,\s*шт\.$/, '') || field.getAttribute('aria-label') || 'поле';
+}
+
+function fieldProblem(field) {
+  const {validity} = field;
+  const name = fieldName(field);
+  if (validity.valid) return '';
+  if (validity.valueMissing) return field.tagName === 'SELECT' ? `Выберите: ${name.toLowerCase()}.` : `Заполните поле «${name}».`;
+  if (validity.badInput || validity.stepMismatch) return `«${name}»: введите целое число.`;
+  if (validity.rangeUnderflow) return `«${name}»: не меньше ${formatNumber(field.min)}.`;
+  if (validity.rangeOverflow) return `«${name}»: не больше ${formatNumber(field.max)}.`;
+  if (validity.customError) return `«${name}»: ${field.validationMessage.charAt(0).toLowerCase()}${field.validationMessage.slice(1)}`;
+  return `Проверьте поле «${name}».`;
+}
+
+function validateForm(form) {
+  for (const field of form.elements) {
+    if (!field.willValidate) continue;
+    const problem = fieldProblem(field);
+    if (!problem) continue;
+    const target = field.customButton || field;
+    target.setAttribute('aria-invalid', 'true');
+    target.focus();
+    return problem;
+  }
+  return '';
+}
+
+function enhanceControls() {
+  bindLayers();
+  for (const form of selectAll('form')) {
+    form.noValidate = true;
+    const clear = (event) => {
+      const field = event.target;
+      if (field.validity?.valid) (field.customButton || field).removeAttribute('aria-invalid');
+    };
+    form.addEventListener('input', clear);
+    form.addEventListener('change', clear);
+  }
+  selectAll('input[data-date]').forEach(enhanceDate);
+  selectAll('select').forEach(enhanceSelect);
+  for (const input of selectAll('input[data-suggest="categories"]')) enhanceSuggest(input, () => current.categories);
+  for (const dialog of selectAll('dialog')) {
+    dialog.addEventListener('cancel', (event) => {
+      const inside = [...openLayers].filter((layer) => dialog.contains(layer));
+      if (inside.length) { event.preventDefault(); inside.forEach(hideLayer); }
+    });
+  }
+}
+
 function initApp() {
   const order = ['system', 'light', 'dark'];
   const themeNames = {system: 'Системная тема', light: 'Светлая тема', dark: 'Тёмная тема'};
@@ -364,6 +902,7 @@ function initApp() {
   };
   for (const target of selectAll('[data-icon]')) target.innerHTML = icon(target.dataset.icon);
   setTheme(document.documentElement.dataset.theme);
+  enhanceControls();
   for (const button of selectAll('[data-theme-toggle]')) {
     button.addEventListener('click', () => {
       const next = order[(order.indexOf(document.documentElement.dataset.theme) + 1) % order.length];
@@ -372,7 +911,7 @@ function initApp() {
     });
   }
   document.addEventListener('keydown', (event) => {
-    if (select('dialog[open]') || event.altKey || event.repeat) return;
+    if (select('dialog[open]') || openLayers.size || event.altKey || event.repeat) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
     if ((event.key === '/' && !typing) || (event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey))) {
       event.preventDefault();
@@ -491,13 +1030,14 @@ function initApp() {
       field.replaceChildren(new Option('Выберите товар', ''));
       for (const item of products) {
         const option = new Option(`${item.sku} — ${item.name}`, item.id);
-        option.dataset.stock = item.stock;
+        Object.assign(option.dataset, {stock: item.stock, prefix: item.sku, label: item.name, hint: `${formatNumber(item.stock)} шт.`});
         field.add(option);
       }
       if (button.dataset.product) field.value = button.dataset.product;
+      field.syncCustom();
       showStock();
       movementDialog.showModal();
-      if (field.value) movementForm.elements.quantity.focus();
+      (field.value ? movementForm.elements.quantity : field.customButton).focus();
     } catch (error) {
       notice(error.message, true);
     } finally {
@@ -509,7 +1049,9 @@ function initApp() {
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (form.dataset.saving) return;
-      showFormError(form);
+      const problem = validateForm(form);
+      showFormError(form, problem);
+      if (problem) return;
       const submit = select('button:not([type])', form);
       form.dataset.saving = 'true';
       submit.disabled = true;
@@ -521,6 +1063,7 @@ function initApp() {
         if (form === productForm && current.view === 'inventory' && !current.editing) {
           select('#search').value = '';
           select('#stock-filter').value = 'all';
+          select('#stock-filter').syncCustom();
         }
         notice(success);
         await refresh();
@@ -564,7 +1107,20 @@ function initApp() {
   });
   for (const form of selectAll('#movement-filter, #report-filter')) form.addEventListener('submit', (event) => {
     event.preventDefault();
-    notice();
+    let problem = validateForm(form);
+    const [start, end] = [parseDisplay(form.elements.start.value), parseDisplay(form.elements.end.value)];
+    if (!problem && start > end) {
+      problem = 'Дата начала позже даты окончания. Поменяйте даты местами.';
+      form.elements.start.setAttribute('aria-invalid', 'true');
+    }
+    notice(problem, Boolean(problem));
+    if (!problem) refresh();
+  });
+  for (const button of selectAll('#overview-period [data-days]')) button.addEventListener('click', () => {
+    current.days = Number(button.dataset.days);
+    try { localStorage.setItem(periodKey, current.days); } catch { /* storage may be disabled */ }
+    for (const other of selectAll('#overview-period [data-days]')) other.setAttribute('aria-pressed', String(other === button));
+    select('#page-description').textContent = `Текущие остатки и движение за последние ${current.days} дней.`;
     refresh();
   });
   select('#report-filter').addEventListener('input', () => { select('#export').hidden = true; });
@@ -596,6 +1152,7 @@ function initApp() {
     if (current.contact) showConnection();
   });
 
+  for (const other of selectAll('#overview-period [data-days]')) other.setAttribute('aria-pressed', String(Number(other.dataset.days) === current.days));
   window.addEventListener('hashchange', navigate);
   setDefaultPeriods();
   loadStatus();

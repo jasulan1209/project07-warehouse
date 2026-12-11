@@ -21,6 +21,14 @@ DEFAULTS = {  # Значения по умолчанию подходят для
 MAX_QUANTITY = 1_000_000
 
 
+def admin_url(host):
+    """Адрес phpMyAdmin для кнопки в шапке: из PHPMYADMIN_URL, а для локальной базы — как в XAMPP."""
+    url = os.environ.get('PHPMYADMIN_URL', '').strip()
+    if url:
+        return url if re.match(r'https?://', url) else ''
+    return 'http://localhost/phpmyadmin/' if host in ('127.0.0.1', 'localhost') else ''
+
+
 class InputError(Exception):
     def __init__(self, message, status=400):
         super().__init__(message)
@@ -123,6 +131,7 @@ class Warehouse:
             'server': 'MariaDB' if 'mariadb' in version.lower() else 'MySQL',
             'version': version.split('-')[0],
             'database': row['name'],
+            'admin_url': admin_url(self.config['host']),
         }
 
     @contextmanager
