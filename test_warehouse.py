@@ -66,6 +66,12 @@ class WarehouseTests(unittest.TestCase):
     def inventory(self, **params):
         return self.call('/api/inventory?' + urlencode(params))[1]
 
+    def test_status(self):
+        status, body = self.call('/api/status')
+        self.assertEqual(status, 200)
+        self.assertIn(body['server'], ('MySQL', 'MariaDB'))
+        self.assertEqual(body['database'], self.warehouse.database)
+
     def test_create_search_and_duplicate_sku(self):
         self.assertEqual(self.create()[0], 201)
         self.assertEqual(self.create('wh-900')[0], 409)

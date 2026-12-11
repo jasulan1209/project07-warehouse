@@ -121,7 +121,9 @@ class WarehouseHandler(BaseHTTPRequestHandler):
             return params.get(name, [default])[0]
 
         warehouse = self.server.warehouse
-        if url.path == '/api/inventory':
+        if url.path == '/api/status':
+            self.json_response(200, warehouse.status())
+        elif url.path == '/api/inventory':
             self.json_response(200, warehouse.inventory(get('q'), get('status', 'all')))
         elif url.path == '/api/movements':
             self.json_response(200, warehouse.movements(get('start'), get('end'), get('kind', 'all'), get('q')))

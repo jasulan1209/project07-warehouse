@@ -114,6 +114,17 @@ class Warehouse:
         return pymysql.connect(**options, charset='utf8mb4', cursorclass=DictCursor,
                                autocommit=True, connect_timeout=5)
 
+    def status(self):
+        """Сведения для панели подключения: какая СУБД и какая база отвечают."""
+        with self.connection() as db:
+            row = db.execute('SELECT VERSION() AS version, DATABASE() AS name').fetchone()
+        version = row['version']
+        return {
+            'server': 'MariaDB' if 'mariadb' in version.lower() else 'MySQL',
+            'version': version.split('-')[0],
+            'database': row['name'],
+        }
+
     @contextmanager
     def connection(self, write=False, snapshot=False):
         """Одно соединение на запрос.

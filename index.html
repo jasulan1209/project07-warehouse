@@ -29,19 +29,27 @@
     <div class="workspace">
       <main>
         <header class="topbar">
-          <div class="heading-copy">
-            <p class="eyebrow"><span id="db-status" class="db-status">MySQL · подключение…</span><span aria-hidden="true">·</span><time id="today"></time></p>
-            <h1 id="page-title">Обзор склада</h1>
-            <p id="page-description">Текущие остатки и движение за последние 7 дней.</p>
+          <div class="heading-row">
+            <div class="heading-copy">
+              <time id="today" class="today"></time>
+              <h1 id="page-title">Обзор склада</h1>
+              <p id="page-description">Текущие остатки и движение за последние 7 дней.</p>
+            </div>
+            <button id="db-status" class="connection" type="button" title="Обновить данные">
+              <span class="connection-icon" data-icon="database"></span>
+              <span class="connection-text"><b id="db-name">MySQL</b><small id="db-state">подключение…</small></span>
+            </button>
           </div>
-          <form id="ask" class="ask" role="search">
-            <span data-icon="search"></span>
-            <input id="ask-input" type="search" maxlength="100" placeholder="Найти товар: название, артикул, категория" aria-label="Поиск товаров">
-            <kbd class="ask-kbd" aria-hidden="true">/</kbd>
-          </form>
-          <div class="heading-actions">
-            <button class="button secondary" data-movement="out"><span data-icon="out"></span>Списание</button>
-            <button class="button primary" data-movement="in"><span data-icon="in"></span>Поступление</button>
+          <div class="toolbar">
+            <form id="ask" class="ask" role="search">
+              <span data-icon="search"></span>
+              <input id="ask-input" type="search" maxlength="100" placeholder="Найти товар: название, артикул, категория" aria-label="Поиск товаров">
+              <kbd class="ask-kbd" aria-hidden="true">/</kbd>
+            </form>
+            <div class="heading-actions">
+              <button class="button secondary" data-movement="out"><span data-icon="out"></span>Списание</button>
+              <button class="button primary" data-movement="in"><span data-icon="in"></span>Поступление</button>
+            </div>
           </div>
         </header>
         <p id="message" role="status" class="message" hidden></p>

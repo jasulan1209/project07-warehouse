@@ -58,7 +58,7 @@ const labels = {
 };
 const statuses = {normal: 'В норме', low: 'Низкий остаток', empty: 'Нет в наличии'};
 const kinds = {in: 'Поступление', out: 'Списание'};
-const current = { view: '', version: 0, movement: null, products: new Map(), editing: null };
+const current = { view: '', version: 0, movement: null, products: new Map(), editing: null, server: '', online: false, contact: null };
 
 function keyDate(date) {
   const part = (number) => String(number).padStart(2, '0');
@@ -75,7 +75,8 @@ function setDefaultPeriods() {
   }
   const clock = select('#today');
   clock.dateTime = keyDate(today);
-  clock.textContent = today.toLocaleDateString('ru-RU', {day: 'numeric', month: 'long', year: 'numeric'});
+  const label = today.toLocaleDateString('ru-RU', {weekday: 'long', day: 'numeric', month: 'long'});
+  clock.textContent = label.charAt(0).toUpperCase() + label.slice(1);
 }
 
 let noticeTimer;
@@ -88,11 +89,34 @@ function notice(text = '', error = false) {
   if (text && !error) noticeTimer = setTimeout(() => { message.hidden = true; }, 4000);
 }
 
+// Панель подключения в шапке: какая база, есть ли связь и когда данные пришли в последний раз.
+const clockTime = (date, seconds = false) =>
+  date.toLocaleTimeString('ru-RU', seconds ? {hour: '2-digit', minute: '2-digit', second: '2-digit'} : {hour: '2-digit', minute: '2-digit'});
+
 function databaseStatus(online) {
-  const status = select('#db-status');
-  status.classList.toggle('online', online);
-  status.classList.toggle('offline', !online);
-  status.textContent = online ? 'MySQL · в сети' : 'MySQL · нет связи';
+  current.online = online;
+  current.contact = new Date();
+  if (!select('#db-status').classList.contains('busy')) showConnection();
+}
+
+function showConnection() {
+  const card = select('#db-status');
+  const {online, contact: now} = current;
+  const server = current.server ? `${current.server}. ` : '';
+  card.classList.toggle('online', online);
+  card.classList.toggle('offline', !online);
+  select('#db-state').textContent = online ? `подключено · ${clockTime(now)}` : 'нет связи';
+  card.title = online
+    ? `${server}Данные получены из базы в ${clockTime(now, true)}. Нажмите, чтобы обновить.`
+    : 'База данных не отвечает. Нажмите, чтобы повторить попытку.';
+}
+
+async function loadStatus() {
+  try {
+    const {server, version, database} = await api('/api/status');
+    current.server = `${server} ${version}, база «${database}»`;
+    select('#db-name').textContent = `${server} · ${database}`;
+  } catch { /* «нет связи» уже показано в панели */ }
 }
 
 function showFormError(form, text = '') {
@@ -188,18 +212,24 @@ function renderChart(target, days) {
     </div></div>`;
 }
 
+// Тип операции показан прямо в количестве: ↓ +24 — пришло на склад, ↑ −10 — ушло со склада.
+function quantityTag(kind, quantity) {
+  const [arrow, sign] = kind === 'in' ? ['↓', '+'] : ['↑', '−'];
+  return `<span class="qty ${kind}"><span aria-hidden="true">${arrow}</span>${sign}${formatNumber(quantity)}</span>`;
+}
+
 function renderMovements(target, items, withNote) {
-  const columns = ['Дата и время', 'Товар', 'Операция', numberColumn('Кол-во, шт.')];
+  const columns = ['Дата и время', 'Товар'];
   if (withNote) columns.push('Комментарий');
+  columns.push(numberColumn('Кол-во, шт.'));
   const rows = items.map((item) => {
     const formattedDate = `${shortDate(item.recorded_at)}.${item.recorded_at.slice(0, 4)}, ${item.recorded_at.slice(11, 16)}`;
     const cells = [
       {html: formattedDate, className: 'nowrap muted-cell'},
-      `<strong>${escapeHtml(item.name)}</strong> <small class="sku">${escapeHtml(item.sku)}</small>`,
-      badge(kinds[item.kind], item.kind),
-      numberColumn(`${item.kind === 'in' ? '+' : '−'}${formatNumber(item.quantity)}`),
+      `<strong>${escapeHtml(item.name)}</strong> <small class="sku">${escapeHtml(item.sku)} · ${kinds[item.kind].toLowerCase()}</small>`,
     ];
-    if (withNote) cells.push(escapeHtml(item.note || '—'));
+    if (withNote) cells.push({html: escapeHtml(item.note || '—'), className: 'note-cell'});
+    cells.push(numberColumn(quantityTag(item.kind, item.quantity)));
     return cells;
   });
   table(target, columns, rows, 'За выбранный период операций нет.');
@@ -556,8 +586,19 @@ function initApp() {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => { if (current.view === 'movements') refresh(); }, 200);
   });
+  const statusCard = select('#db-status');
+  statusCard.addEventListener('click', async () => {
+    if (statusCard.classList.contains('busy')) return;
+    statusCard.classList.add('busy');
+    select('#db-state').textContent = 'обновление…';
+    await Promise.all([loadStatus(), refresh(), new Promise((done) => { setTimeout(done, 450); })]);
+    statusCard.classList.remove('busy');
+    if (current.contact) showConnection();
+  });
+
   window.addEventListener('hashchange', navigate);
   setDefaultPeriods();
+  loadStatus();
   navigate();
 }
 
