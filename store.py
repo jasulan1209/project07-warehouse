@@ -260,7 +260,7 @@ class Warehouse:
             summary = db.execute('''
                 SELECT COUNT(*) AS products, COALESCE(SUM(stock), 0) AS units,
                        COUNT(CASE WHEN stock > 0 AND stock <= minimum THEN 1 END) AS low,
-                       COUNT(CASE WHEN stock = 0 THEN 1 END) AS empty
+                       COUNT(CASE WHEN stock = 0 THEN 1 END) AS `empty`
                 FROM inventory
             ''').fetchone()
             rows = db.execute('''
