@@ -1,33 +1,33 @@
-/* Складучёт — палитра «Монохром + красный». Тёмная по умолчанию в тёмной системе, есть светлая.
+/* Складучёт — нейтральная тёмная/светлая тема с акцентом #e91e63. Тёмная по умолчанию в тёмной системе, есть светлая.
    Шрифты: Geologica (интерфейс) и JetBrains Mono (цифры, артикулы, даты). */
 :root {
   color-scheme: dark light;
-  --bg: light-dark(#f5f5f5, #0e0e0e);
-  --rail: light-dark(#efefef, #121212);
-  --panel: light-dark(#ffffff, #181818);
-  --panel-2: light-dark(#fafafa, #1e1e1e);
-  --hover: light-dark(#f0f0f0, #242424);
-  --border: light-dark(#e5e5e5, #2a2a2a);
-  --border-strong: light-dark(#d0d0d0, #3a3a3a);
-  --ink: light-dark(#111111, #ededed);
-  --muted: light-dark(#5f5f5f, #9a9a9a);
-  --accent: light-dark(#111111, #ededed);
-  --on-accent: light-dark(#ffffff, #111111);
-  --accent-ink: light-dark(#111111, #ededed);
-  --brand: light-dark(#dc2626, #ef4444);
-  --ring: light-dark(#11111126, #ededed2e);
-  --chart-in: light-dark(#2b2b2b, #d4d4d4);
-  --chart-out: light-dark(#a3a3a3, #6b6b6b);
+  --bg: light-dark(#f5f5f5, #121212);
+  --rail: light-dark(#efefef, #161616);
+  --panel: light-dark(#ffffff, #1c1c1c);
+  --panel-2: light-dark(#fafafa, #222222);
+  --hover: light-dark(#f0f0f0, #2a2a2a);
+  --border: light-dark(#e5e5e5, #2e2e2e);
+  --border-strong: light-dark(#d0d0d0, #3d3d3d);
+  --ink: light-dark(#141414, #ececec);
+  --muted: light-dark(#5f5f5f, #a0a0a0);
+  --accent: #e91e63;
+  --on-accent: #ffffff;
+  --accent-ink: light-dark(#c2185b, #f06292);
+  --brand: #e91e63;
+  --ring: light-dark(#e91e6333, #e91e6340);
+  --chart-in: light-dark(#2f9e5a, #3fb96f);
+  --chart-out: light-dark(#4f7fe0, #6d95f0);
   --in: light-dark(#15803d, #4ade80);
-  --in-bg: light-dark(#e8f5ec, #13261a);
-  --out: light-dark(#2563eb, #93b4ff);
-  --out-bg: light-dark(#e8effd, #172033);
+  --in-bg: light-dark(#e8f5ec, #15261b);
+  --out: light-dark(#1d4ed8, #93b4ff);
+  --out-bg: light-dark(#e8effd, #18202f);
   --warn: light-dark(#a15c07, #fbbf24);
-  --warn-bg: light-dark(#fdf3dd, #2a2112);
+  --warn-bg: light-dark(#fdf3dd, #2a2214);
   --warn-line: light-dark(#efd39a, #4d3b14);
   --danger: light-dark(#dc2626, #f87171);
-  --danger-bg: light-dark(#fdeaea, #2d1719);
-  --danger-line: light-dark(#f3c1c1, #57272a);
+  --danger-bg: light-dark(#fdeaea, #2c1818);
+  --danger-line: light-dark(#f3c1c1, #552828);
   --shadow: light-dark(0 1px 2px #11161a0d, 0 1px 0 #ffffff05);
   --sans: 'Geologica', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'JetBrains Mono', Consolas, 'Liberation Mono', monospace;
@@ -105,7 +105,7 @@ h1 { margin-top: 4px; font-size: clamp(24px, 2.4vw, 30px); font-weight: 600; lin
 .connection-text b { display: block; font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
 .connection-text small { display: flex; align-items: center; gap: 6px; margin-top: 2px; font: 400 12px/1.3 var(--mono); color: var(--muted); white-space: nowrap; }
 .connection-text small::before { content: ''; width: 7px; height: 7px; flex: none; border-radius: 50%; background: currentColor; }
-.connection.online small { color: var(--accent-ink); }
+.connection.online small { color: var(--in); }
 .connection.online small::before { background: var(--in); box-shadow: 0 0 0 3px var(--ring); }
 .connection.offline small { color: var(--danger); }
 .connection.busy small { color: var(--muted); }
@@ -141,7 +141,7 @@ h1 { margin-top: 4px; font-size: clamp(24px, 2.4vw, 30px); font-weight: 600; lin
 .button { height: 46px; padding: 0 18px; border-radius: 12px; font-size: 14px; }
 .button.secondary:hover, .row-action:hover:not(:disabled), .icon-button:hover { background: var(--hover); border-color: var(--muted); }
 .button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
-.button.primary:hover { opacity: .88; }
+.button.primary:hover { filter: brightness(1.08); }
 .button:disabled, .row-action:disabled { opacity: .45; cursor: default; }
 .row-action { height: 34px; padding: 0 11px; border-radius: 9px; font-size: 13px; }
 .row-action .icon { width: 16px; height: 16px; }
@@ -340,9 +340,9 @@ input:-webkit-autofill { -webkit-text-fill-color: var(--ink); box-shadow: 0 0 0 
 .cal-day:hover { background: var(--hover); }
 .cal-day.outside { color: var(--muted); opacity: .55; }
 .cal-day.today { box-shadow: inset 0 0 0 1px var(--border-strong); }
-.cal-day.in-range { border-radius: 0; background: light-dark(#1111110f, #ededed14); }
-.cal-day.range-start { border-radius: 9px 0 0 9px; background: light-dark(#1111110f, #ededed14); }
-.cal-day.range-end { border-radius: 0 9px 9px 0; background: light-dark(#1111110f, #ededed14); }
+.cal-day.in-range { border-radius: 0; background: light-dark(#e91e6314, #e91e6324); }
+.cal-day.range-start { border-radius: 9px 0 0 9px; background: light-dark(#e91e6314, #e91e6324); }
+.cal-day.range-end { border-radius: 0 9px 9px 0; background: light-dark(#e91e6314, #e91e6324); }
 .cal-day.selected { border-radius: 9px; background: var(--accent); color: var(--on-accent); font-weight: 700; box-shadow: none; }
 .cal-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
 .cal-foot span { font-size: 11.5px; color: var(--muted); text-align: right; }
