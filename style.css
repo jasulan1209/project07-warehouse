@@ -11,11 +11,11 @@
   --border-strong: light-dark(#d0d0d0, #3d3d3d);
   --ink: light-dark(#141414, #ececec);
   --muted: light-dark(#5f5f5f, #a0a0a0);
-  --accent: #e91e63;
+  --accent: #d81b60;
   --on-accent: #ffffff;
   --accent-ink: light-dark(#c2185b, #f06292);
-  --brand: #e91e63;
-  --ring: light-dark(#e91e6333, #e91e6340);
+  --brand: #d81b60;
+  --ring: light-dark(#d81b6033, #e91e6340);
   --chart-in: light-dark(#2f9e5a, #3fb96f);
   --chart-out: light-dark(#4f7fe0, #6d95f0);
   --in: light-dark(#15803d, #4ade80);
