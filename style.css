@@ -1,26 +1,27 @@
-/* Складучёт — палитра «Склад синий». Тёмная по умолчанию в тёмной системе, есть светлая.
+/* Складучёт — палитра «Монохром + красный». Тёмная по умолчанию в тёмной системе, есть светлая.
    Шрифты: Geologica (интерфейс) и JetBrains Mono (цифры, артикулы, даты). */
 :root {
   color-scheme: dark light;
-  --bg: light-dark(#f5f7fa, #0d1117);
-  --rail: light-dark(#eef1f6, #10151c);
-  --panel: light-dark(#ffffff, #161b22);
-  --panel-2: light-dark(#f7f9fc, #1b2129);
-  --hover: light-dark(#eef2f8, #212833);
-  --border: light-dark(#e2e7ef, #262d37);
-  --border-strong: light-dark(#cbd3df, #363f4b);
-  --ink: light-dark(#111827, #e6edf3);
-  --muted: light-dark(#5b6472, #8d96a0);
-  --accent: light-dark(#2563eb, #2f6fe4);
-  --on-accent: #ffffff;
-  --accent-ink: light-dark(#1d4ed8, #7fb0ff);
-  --ring: light-dark(#2563eb38, #4f8ff733);
-  --chart-in: light-dark(#22a05a, #3fb96f);
-  --chart-out: light-dark(#8b5cf6, #9d7cf5);
+  --bg: light-dark(#f5f5f5, #0e0e0e);
+  --rail: light-dark(#efefef, #121212);
+  --panel: light-dark(#ffffff, #181818);
+  --panel-2: light-dark(#fafafa, #1e1e1e);
+  --hover: light-dark(#f0f0f0, #242424);
+  --border: light-dark(#e5e5e5, #2a2a2a);
+  --border-strong: light-dark(#d0d0d0, #3a3a3a);
+  --ink: light-dark(#111111, #ededed);
+  --muted: light-dark(#5f5f5f, #9a9a9a);
+  --accent: light-dark(#111111, #ededed);
+  --on-accent: light-dark(#ffffff, #111111);
+  --accent-ink: light-dark(#111111, #ededed);
+  --brand: light-dark(#dc2626, #ef4444);
+  --ring: light-dark(#11111126, #ededed2e);
+  --chart-in: light-dark(#2b2b2b, #d4d4d4);
+  --chart-out: light-dark(#a3a3a3, #6b6b6b);
   --in: light-dark(#15803d, #4ade80);
-  --in-bg: light-dark(#e7f6ec, #132a1c);
-  --out: light-dark(#6d28d9, #b197fc);
-  --out-bg: light-dark(#f0eafd, #221a3a);
+  --in-bg: light-dark(#e8f5ec, #13261a);
+  --out: light-dark(#2563eb, #93b4ff);
+  --out-bg: light-dark(#e8effd, #172033);
   --warn: light-dark(#a15c07, #fbbf24);
   --warn-bg: light-dark(#fdf3dd, #2a2112);
   --warn-line: light-dark(#efd39a, #4d3b14);
@@ -61,7 +62,7 @@ h1, h2, p { margin: 0; }
   display: flex; flex-direction: column; align-items: center; gap: 22px;
   padding: 18px 0; background: var(--rail); border-right: 1px solid var(--border);
 }
-.brand-mark { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; background: var(--accent); color: var(--on-accent); }
+.brand-mark { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; background: var(--brand); color: #ffffff; }
 .brand-mark .icon { width: 24px; height: 24px; stroke-width: 2; }
 .rail-nav { display: grid; gap: 4px; }
 .rail-nav a {
@@ -73,7 +74,7 @@ h1, h2, p { margin: 0; }
 .rail-nav a:hover { background: var(--hover); color: var(--ink); }
 .rail-nav a[aria-current='page'] { background: var(--panel); color: var(--ink); box-shadow: var(--shadow), inset 0 0 0 1px var(--border); }
 .rail-nav a[aria-current='page'] .icon { color: var(--accent-ink); }
-.rail-nav a[aria-current='page']::before { content: ''; position: absolute; left: -8px; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent-ink); }
+.rail-nav a[aria-current='page']::before { content: ''; position: absolute; left: -8px; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--brand); }
 .rail-foot { margin-top: auto; }
 .theme-toggle { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--panel); color: var(--ink); }
 .theme-toggle:hover { border-color: var(--accent-ink); }
@@ -105,7 +106,7 @@ h1 { margin-top: 4px; font-size: clamp(24px, 2.4vw, 30px); font-weight: 600; lin
 .connection-text small { display: flex; align-items: center; gap: 6px; margin-top: 2px; font: 400 12px/1.3 var(--mono); color: var(--muted); white-space: nowrap; }
 .connection-text small::before { content: ''; width: 7px; height: 7px; flex: none; border-radius: 50%; background: currentColor; }
 .connection.online small { color: var(--accent-ink); }
-.connection.online small::before { background: var(--chart-in); box-shadow: 0 0 0 3px var(--ring); }
+.connection.online small::before { background: var(--in); box-shadow: 0 0 0 3px var(--ring); }
 .connection.offline small { color: var(--danger); }
 .connection.busy small { color: var(--muted); }
 .connection.busy small::before { background: var(--muted); box-shadow: none; animation: blink .8s ease-in-out infinite alternate; }
@@ -140,7 +141,7 @@ h1 { margin-top: 4px; font-size: clamp(24px, 2.4vw, 30px); font-weight: 600; lin
 .button { height: 46px; padding: 0 18px; border-radius: 12px; font-size: 14px; }
 .button.secondary:hover, .row-action:hover:not(:disabled), .icon-button:hover { background: var(--hover); border-color: var(--muted); }
 .button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
-.button.primary:hover { filter: brightness(1.06); }
+.button.primary:hover { opacity: .88; }
 .button:disabled, .row-action:disabled { opacity: .45; cursor: default; }
 .row-action { height: 34px; padding: 0 11px; border-radius: 9px; font-size: 13px; }
 .row-action .icon { width: 16px; height: 16px; }
@@ -339,9 +340,9 @@ input:-webkit-autofill { -webkit-text-fill-color: var(--ink); box-shadow: 0 0 0 
 .cal-day:hover { background: var(--hover); }
 .cal-day.outside { color: var(--muted); opacity: .55; }
 .cal-day.today { box-shadow: inset 0 0 0 1px var(--border-strong); }
-.cal-day.in-range { border-radius: 0; background: light-dark(#2563eb1a, #4f8ff724); }
-.cal-day.range-start { border-radius: 9px 0 0 9px; background: light-dark(#2563eb1a, #4f8ff724); }
-.cal-day.range-end { border-radius: 0 9px 9px 0; background: light-dark(#2563eb1a, #4f8ff724); }
+.cal-day.in-range { border-radius: 0; background: light-dark(#1111110f, #ededed14); }
+.cal-day.range-start { border-radius: 9px 0 0 9px; background: light-dark(#1111110f, #ededed14); }
+.cal-day.range-end { border-radius: 0 9px 9px 0; background: light-dark(#1111110f, #ededed14); }
 .cal-day.selected { border-radius: 9px; background: var(--accent); color: var(--on-accent); font-weight: 700; box-shadow: none; }
 .cal-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
 .cal-foot span { font-size: 11.5px; color: var(--muted); text-align: right; }
